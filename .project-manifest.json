@@ -1,0 +1,349 @@
+{
+  "name": "矩渠 Flux Sluice",
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "model",
+      "name": "容量图",
+      "responsibility": "节点、端点、边身份和容量的规范化",
+      "paths": [
+        "fluxsluice/graph/compile.py",
+        "fluxsluice/graph/model.py",
+        "fluxsluice/graph/identity.py",
+        "fluxsluice/graph/edits.py",
+        "fluxsluice/graph/fields.py"
+      ]
+    },
+    {
+      "id": "solver",
+      "name": "残量求解",
+      "responsibility": "边残量重建、最短增广路径与终局",
+      "paths": [
+        "fluxsluice/engine/arc.py",
+        "fluxsluice/engine/residual.py",
+        "fluxsluice/engine/search.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/engine/steps.py"
+      ]
+    },
+    {
+      "id": "trace",
+      "name": "回放与探针",
+      "responsibility": "按前缀投影每边流、路径方向和余量",
+      "paths": [
+        "fluxsluice/engine/replay.py",
+        "fluxsluice/engine/probe.py"
+      ]
+    },
+    {
+      "id": "proof",
+      "name": "流与割证据",
+      "responsibility": "核验守恒、上界、目标和分解",
+      "paths": [
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/evidence/cuts.py",
+        "fluxsluice/evidence/decompose.py",
+        "fluxsluice/evidence/trails.py",
+        "fluxsluice/evidence/target.py",
+        "fluxsluice/evidence/certificate.py"
+      ]
+    },
+    {
+      "id": "vault",
+      "name": "封存目录",
+      "responsibility": "持久内容地址及独立读回校验",
+      "paths": [
+        "fluxsluice/workspace/vault.py",
+        "fluxsluice/workspace/atomic.py"
+      ]
+    },
+    {
+      "id": "comparison",
+      "name": "容量对照",
+      "responsibility": "检查同拓扑，对齐边流与割变化",
+      "paths": [
+        "fluxsluice/workspace/compare.py"
+      ]
+    },
+    {
+      "id": "orchestration",
+      "name": "计算操作",
+      "responsibility": "装配输入、图、求解及结果",
+      "paths": [
+        "fluxsluice/workspace/operations.py",
+        "fluxsluice/workspace/samples.py"
+      ]
+    },
+    {
+      "id": "transport",
+      "name": "HTTP 传输",
+      "responsibility": "HTTP 接口、静态资源和 JSON 校验",
+      "paths": [
+        "fluxsluice/web/server.py",
+        "fluxsluice/web/routes.py",
+        "fluxsluice/web/protocol.py"
+      ]
+    },
+    {
+      "id": "desk",
+      "name": "HTML 台面",
+      "responsibility": "图编辑、参数、回放和证据交接",
+      "paths": [
+        "site/index.html",
+        "site/app.js",
+        "site/presentation.js",
+        "site/client.js",
+        "site/site.css"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "orient",
+      "name": "加载合成图",
+      "entry": "GET /sluice/v1/samples · POST /sluice/v1/sample",
+      "success": "选样例后返回完整规范图",
+      "failure": "未知样例得到 404",
+      "module_ids": [
+        "transport",
+        "orchestration",
+        "model",
+        "vault",
+        "desk"
+      ],
+      "verification": "python3 -m examples.walk orient",
+      "steps": [
+        "GET /sluice/v1/samples · POST /sluice/v1/sample",
+        "查索引后另行将固定图封存；层级错误不得被当成空图",
+        "选样例后返回完整规范图"
+      ]
+    },
+    {
+      "id": "ingest",
+      "name": "导入容量图",
+      "entry": "POST /sluice/v1/graph",
+      "success": "等价顺序复用图地址",
+      "failure": "非法标识或非整数容量不产生图",
+      "module_ids": [
+        "transport",
+        "orchestration",
+        "model",
+        "vault"
+      ],
+      "verification": "python3 -m examples.walk ingest",
+      "steps": [
+        "POST /sluice/v1/graph",
+        "图排序必须与地址一致；非法输入不得污染目录",
+        "等价顺序复用图地址"
+      ]
+    },
+    {
+      "id": "restart",
+      "name": "从目录恢复图",
+      "entry": "GET /sluice/v1/catalog · POST /sluice/v1/document",
+      "success": "新实例共享地址并重读完整图",
+      "failure": "缺失图返回 404",
+      "module_ids": [
+        "transport",
+        "orchestration",
+        "model",
+        "vault"
+      ],
+      "verification": "python3 -m examples.walk restart",
+      "steps": [
+        "GET /sluice/v1/catalog · POST /sluice/v1/document",
+        "目录从内容重读，地址和图校验不得分离",
+        "新实例共享地址并重读完整图"
+      ]
+    },
+    {
+      "id": "solve",
+      "name": "整数最大流",
+      "entry": "POST /sluice/v1/solve",
+      "success": "改道梯达到 2；断开图达到 0",
+      "failure": "断开时没有增广路，输出零流和零割",
+      "module_ids": [
+        "orchestration",
+        "vault",
+        "model",
+        "solver",
+        "proof"
+      ],
+      "verification": "python3 -m examples.walk solve",
+      "steps": [
+        "POST /sluice/v1/solve",
+        "独立原边反向残量取消先前占用后才可到 2",
+        "改道梯达到 2；断开图达到 0"
+      ]
+    },
+    {
+      "id": "replay",
+      "name": "增广路回放",
+      "entry": "POST /sluice/v1/replay",
+      "success": "历史第 1 步和终局分开投影",
+      "failure": "越界步数返回 422",
+      "module_ids": [
+        "orchestration",
+        "vault",
+        "solver",
+        "trace"
+      ],
+      "verification": "python3 -m examples.walk replay",
+      "steps": [
+        "POST /sluice/v1/replay",
+        "回放按实际增广前缀，终局流无法解释早一步",
+        "历史第 1 步和终局分开投影"
+      ]
+    },
+    {
+      "id": "edge",
+      "name": "边残量探针",
+      "entry": "POST /sluice/v1/edge",
+      "success": "一对残量只解释选中原边",
+      "failure": "未知边返回 404",
+      "module_ids": [
+        "orchestration",
+        "vault",
+        "solver",
+        "trace"
+      ],
+      "verification": "python3 -m examples.walk edge",
+      "steps": [
+        "POST /sluice/v1/edge",
+        "反弧不应误归相反方向的真实边",
+        "一对残量只解释选中原边"
+      ]
+    },
+    {
+      "id": "decomposition",
+      "name": "流量分解",
+      "entry": "POST /sluice/v1/decompose",
+      "success": "还原路径与环的逐边用量",
+      "failure": "中间节点不守恒则拒绝",
+      "module_ids": [
+        "orchestration",
+        "model",
+        "vault",
+        "proof"
+      ],
+      "verification": "python3 -m examples.walk decomposition",
+      "steps": [
+        "POST /sluice/v1/decompose",
+        "源汇净流需与内部环分开，逐边必须可合回",
+        "还原路径与环的逐边用量"
+      ]
+    },
+    {
+      "id": "cut",
+      "name": "试算源侧割",
+      "entry": "POST /sluice/v1/cut",
+      "success": "出边累计，入边旁列",
+      "failure": "源侧包含汇点则拒绝",
+      "module_ids": [
+        "orchestration",
+        "model",
+        "vault",
+        "proof"
+      ],
+      "verification": "python3 -m examples.walk cut",
+      "steps": [
+        "POST /sluice/v1/cut",
+        "相向边影响入边证据，不能加进方向性上界",
+        "出边累计，入边旁列"
+      ]
+    },
+    {
+      "id": "compare",
+      "name": "容量对照",
+      "entry": "POST /sluice/v1/compare",
+      "success": "两次独立求解且逐边对齐",
+      "failure": "重复编辑或异拓扑拒绝",
+      "module_ids": [
+        "orchestration",
+        "model",
+        "comparison",
+        "vault",
+        "solver",
+        "proof"
+      ],
+      "verification": "python3 -m examples.walk compare",
+      "steps": [
+        "POST /sluice/v1/compare",
+        "容量编辑可影响远端未改边流及源侧位置",
+        "两次独立求解且逐边对齐"
+      ]
+    },
+    {
+      "id": "certificate",
+      "name": "签发最优性证书",
+      "entry": "POST /sluice/v1/certificate",
+      "success": "同地址重复签发内容相同",
+      "failure": "缺失图不能签发",
+      "module_ids": [
+        "orchestration",
+        "model",
+        "vault",
+        "solver",
+        "proof"
+      ],
+      "verification": "python3 -m examples.walk certificate",
+      "steps": [
+        "POST /sluice/v1/certificate",
+        "独立验证者需要完整图和边身份而非可变目录查找",
+        "同地址重复签发内容相同"
+      ]
+    },
+    {
+      "id": "verify",
+      "name": "独立证明核验",
+      "entry": "POST /sluice/v1/verify",
+      "success": "接纳合法替代流并在空库封存图",
+      "failure": "错摘要、不守恒或界不相等均拒绝",
+      "module_ids": [
+        "orchestration",
+        "model",
+        "vault",
+        "proof",
+        "transport"
+      ],
+      "verification": "python3 -m examples.walk verify",
+      "steps": [
+        "POST /sluice/v1/verify",
+        "承认数学等价见证，不把重算轨迹当成真值",
+        "接纳合法替代流并在空库封存图"
+      ]
+    },
+    {
+      "id": "target",
+      "name": "目标界估计",
+      "entry": "POST /sluice/v1/target",
+      "success": "按步和割得出达到、未决、不可达",
+      "failure": "非法目标或割拒绝",
+      "module_ids": [
+        "orchestration",
+        "vault",
+        "solver",
+        "trace",
+        "proof"
+      ],
+      "verification": "python3 -m examples.walk target",
+      "steps": [
+        "POST /sluice/v1/target",
+        "可行流只承诺下界，自选割只承诺上界",
+        "按步和割得出达到、未决、不可达"
+      ]
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "state_machine",
+      "capacity",
+      "policy_rules",
+      "lineage",
+      "export_freeze",
+      "snapshot_consistency",
+      "idempotency",
+      "error_propagation"
+    ]
+  }
+}

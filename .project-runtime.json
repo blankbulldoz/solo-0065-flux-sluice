@@ -1,0 +1,63 @@
+{
+  "language": "Python + HTML/CSS/JavaScript",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".js",
+    ".css"
+  ],
+  "build_command": "python3 -m compileall -q fluxsluice examples",
+  "run_command": "python3 -m fluxsluice",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "orient",
+      "command": "python3 -m examples.walk orient"
+    },
+    {
+      "workflow_id": "ingest",
+      "command": "python3 -m examples.walk ingest"
+    },
+    {
+      "workflow_id": "restart",
+      "command": "python3 -m examples.walk restart"
+    },
+    {
+      "workflow_id": "solve",
+      "command": "python3 -m examples.walk solve"
+    },
+    {
+      "workflow_id": "replay",
+      "command": "python3 -m examples.walk replay"
+    },
+    {
+      "workflow_id": "edge",
+      "command": "python3 -m examples.walk edge"
+    },
+    {
+      "workflow_id": "decomposition",
+      "command": "python3 -m examples.walk decomposition"
+    },
+    {
+      "workflow_id": "cut",
+      "command": "python3 -m examples.walk cut"
+    },
+    {
+      "workflow_id": "compare",
+      "command": "python3 -m examples.walk compare"
+    },
+    {
+      "workflow_id": "certificate",
+      "command": "python3 -m examples.walk certificate"
+    },
+    {
+      "workflow_id": "verify",
+      "command": "python3 -m examples.walk verify"
+    },
+    {
+      "workflow_id": "target",
+      "command": "python3 -m examples.walk target"
+    }
+  ]
+}

@@ -1,0 +1,866 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "基础设施",
+  "project_subdirection": "计算引擎",
+  "supported_task_types": [
+    "功能开发",
+    "功能优化",
+    "代码重构",
+    "质量保障",
+    "技术讨论"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "可基于边身份、割和求解扩展下界、预算、多汇和时段能力",
+      "source_anchors": [
+        "fluxsluice/graph/model.py",
+        "fluxsluice/engine/residual.py",
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/evidence/certificate.py",
+        "fluxsluice/graph/edits.py",
+        "fluxsluice/workspace/compare.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/graph/compile.py",
+        "fluxsluice/evidence/cuts.py",
+        "fluxsluice/evidence/decompose.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "12 条生产流程通过，未确认符合准入的现存缺陷",
+      "source_anchors": [
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/evidence/certificate.py",
+        "examples/walk.py"
+      ]
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "搜索、残量与回放之间已有可验证边界，可把种子流的内部消费统一到该边界",
+      "source_anchors": [
+        "fluxsluice/engine/search.py",
+        "fluxsluice/engine/residual.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/engine/replay.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "现有回放、容量对照和交接证书均提供兼容的改造面",
+      "source_anchors": [
+        "fluxsluice/engine/replay.py",
+        "fluxsluice/engine/residual.py",
+        "fluxsluice/engine/probe.py",
+        "fluxsluice/evidence/cuts.py",
+        "fluxsluice/graph/edits.py",
+        "fluxsluice/workspace/compare.py",
+        "fluxsluice/evidence/certificate.py",
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/evidence/target.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "Python 标准库为当前运行基线，未验证具体迁移目标",
+      "source_anchors": [
+        "fluxsluice/web/server.py",
+        ".project-runtime.json"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "公开证据接口可以用枚举和变形对照建立独立判据",
+      "source_anchors": [
+        "fluxsluice/evidence/certificate.py",
+        "fluxsluice/evidence/cuts.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/engine/replay.py"
+      ]
+    },
+    "项目维护": {
+      "status": "unsupported",
+      "reason": "接口、样例和边界已经在基线文档覆盖，暂无独立困难级维护交付",
+      "source_anchors": [
+        "README.md",
+        "PROJECT_SPEC.md"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "容量对照当前重算，既有流可行性和证书独立性支持具体热启取舍",
+      "source_anchors": [
+        "fluxsluice/workspace/compare.py",
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/engine/replay.py",
+        "fluxsluice/evidence/certificate.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "unsupported",
+      "reason": "已有拒绝路径是合同预期，未发现可交付的异常事件；分析槽用于热启取舍",
+      "source_anchors": [
+        "fluxsluice/workspace/compare.py",
+        "examples/walk.py"
+      ]
+    },
+    "部署运维": {
+      "status": "unsupported",
+      "reason": "只有本机单进程及可恢复图目录，未核实独立困难级运行场景",
+      "source_anchors": [
+        "fluxsluice/workspace/vault.py",
+        "fluxsluice/web/server.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "unsupported",
+      "reason": "已有素材为合成容量图，当前需要的独立验证属于质量保障",
+      "source_anchors": [
+        "fluxsluice/workspace/samples.py",
+        "examples/walk.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "minimum_anchors": {},
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "capacity_graph",
+      "label": "整数容量图",
+      "relations": [
+        "edge.belongs_to.capacity_graph"
+      ],
+      "invariants": [
+        "原边唯一且端点完整"
+      ]
+    },
+    {
+      "id": "vertex",
+      "label": "节点",
+      "relations": [
+        "balance.belongs_to.vertex"
+      ],
+      "invariants": [
+        "非源汇节点必须守恒"
+      ]
+    },
+    {
+      "id": "edge",
+      "label": "有向原边",
+      "relations": [
+        "residual_arc.belongs_to.edge"
+      ],
+      "invariants": [
+        "平行边、相向边保有独立身份"
+      ]
+    },
+    {
+      "id": "residual_arc",
+      "label": "残量弧",
+      "relations": [
+        "residual_arc.belongs_to.edge"
+      ],
+      "invariants": [
+        "反向残量等于该原边当前流"
+      ]
+    },
+    {
+      "id": "augmentation",
+      "label": "增广记录",
+      "relations": [
+        "augmentation.modifies.residual_arc"
+      ],
+      "invariants": [
+        "同一路径按同一整数注销或增加"
+      ]
+    },
+    {
+      "id": "frame",
+      "label": "前缀帧",
+      "relations": [
+        "frame.replays.augmentation"
+      ],
+      "invariants": [
+        "步的净值与逐边流一致"
+      ]
+    },
+    {
+      "id": "cut",
+      "label": "源侧割",
+      "relations": [
+        "cut.bounds.capacity_graph"
+      ],
+      "invariants": [
+        "只累计源侧到汇侧原边"
+      ]
+    },
+    {
+      "id": "witness",
+      "label": "交接证书",
+      "relations": [
+        "witness.binds.capacity_graph"
+      ],
+      "invariants": [
+        "共同值必须等于流值与割上界"
+      ]
+    },
+    {
+      "id": "revision",
+      "label": "封存版本",
+      "relations": [
+        "revision.references.capacity_graph"
+      ],
+      "invariants": [
+        "规范内容与地址匹配"
+      ]
+    },
+    {
+      "id": "comparison",
+      "label": "容量对照",
+      "relations": [
+        "comparison.aligns.revision"
+      ],
+      "invariants": [
+        "边端点和标识必须保持一致"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "capacity_graph",
+      "states": [
+        "candidate",
+        "sealed",
+        "rejected"
+      ],
+      "transitions": [
+        "candidate->sealed",
+        "candidate->rejected"
+      ],
+      "invariants": [
+        "校验失败不产生目录项"
+      ]
+    },
+    {
+      "subject": "augmentation",
+      "states": [
+        "searching",
+        "advanced",
+        "exhausted"
+      ],
+      "transitions": [
+        "searching->advanced",
+        "advanced->searching",
+        "searching->exhausted"
+      ],
+      "invariants": [
+        "终局中汇点不再可达"
+      ]
+    },
+    {
+      "subject": "residual_arc",
+      "states": [
+        "available",
+        "empty"
+      ],
+      "transitions": [
+        "available->empty",
+        "empty->available"
+      ],
+      "invariants": [
+        "只有正残量弧可参与增广"
+      ]
+    },
+    {
+      "subject": "target",
+      "states": [
+        "open",
+        "reached",
+        "impossible"
+      ],
+      "transitions": [
+        "open->reached",
+        "open->impossible"
+      ],
+      "invariants": [
+        "给定同一目标，换更紧证据可以结束未决状态"
+      ]
+    },
+    {
+      "subject": "witness",
+      "states": [
+        "provided",
+        "verified",
+        "rejected"
+      ],
+      "transitions": [
+        "provided->verified",
+        "provided->rejected"
+      ],
+      "invariants": [
+        "只有验真成功才从证书封存图"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "状态机",
+      "occupied_by": [
+        "state_machine"
+      ],
+      "available": true
+    },
+    {
+      "family": "容量边界",
+      "occupied_by": [
+        "capacity"
+      ],
+      "available": true
+    },
+    {
+      "family": "数据校验",
+      "occupied_by": [
+        "policy_rules"
+      ],
+      "available": true
+    },
+    {
+      "family": "版本化与审计",
+      "occupied_by": [
+        "lineage"
+      ],
+      "available": true
+    },
+    {
+      "family": "导出与冻结",
+      "occupied_by": [
+        "export_freeze"
+      ],
+      "available": true
+    },
+    {
+      "family": "快照一致性",
+      "occupied_by": [
+        "snapshot_consistency"
+      ],
+      "available": true
+    },
+    {
+      "family": "幂等与去重",
+      "occupied_by": [
+        "idempotency"
+      ],
+      "available": true
+    },
+    {
+      "family": "错误传播",
+      "occupied_by": [
+        "error_propagation"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "normalize",
+      "anchor": "导入排序与合法性",
+      "entry": "fluxsluice/graph/compile.py",
+      "distinct_outcome": "图模型编译",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "digest",
+      "anchor": "图地址身份",
+      "entry": "fluxsluice/graph/identity.py",
+      "distinct_outcome": "内容地址复算",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "search-order",
+      "anchor": "路径选择",
+      "entry": "fluxsluice/engine/search.py",
+      "distinct_outcome": "固定图的广度优先路径",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "residual-pair",
+      "anchor": "双向残量",
+      "entry": "fluxsluice/engine/residual.py",
+      "distinct_outcome": "正反弧推送和撤回",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "timeline",
+      "anchor": "前缀状态",
+      "entry": "fluxsluice/engine/replay.py",
+      "distinct_outcome": "索引读取可行流与路径",
+      "mechanism": "state_machine"
+    },
+    {
+      "id": "inspection",
+      "anchor": "残量探针",
+      "entry": "fluxsluice/engine/probe.py",
+      "distinct_outcome": "按边读取两向容量",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "paths",
+      "anchor": "分解",
+      "entry": "fluxsluice/evidence/decompose.py",
+      "distinct_outcome": "逐边解释路径和环",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "cuts",
+      "anchor": "上界",
+      "entry": "fluxsluice/evidence/cuts.py",
+      "distinct_outcome": "候选源侧和跨割边",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "edition",
+      "anchor": "同拓扑容量编辑",
+      "entry": "fluxsluice/graph/edits.py",
+      "distinct_outcome": "构造独立图版本",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "compare",
+      "anchor": "重算对照",
+      "entry": "fluxsluice/workspace/compare.py",
+      "distinct_outcome": "前后最大流和逐边变化",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "verify",
+      "anchor": "证照核验",
+      "entry": "fluxsluice/evidence/certificate.py",
+      "distinct_outcome": "原图与上下界绑定",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "goal",
+      "anchor": "目标区间",
+      "entry": "fluxsluice/evidence/target.py",
+      "distinct_outcome": "当步下界与候选割上界得出目标状态",
+      "mechanism": "capacity"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "orient",
+      "description": "查索引后另行将固定图封存；层级错误不得被当成空图",
+      "observable_failure": "未知样例得到 404"
+    },
+    {
+      "workflow_id": "ingest",
+      "description": "图排序必须与地址一致；非法输入不得污染目录",
+      "observable_failure": "非法标识或非整数容量不产生图"
+    },
+    {
+      "workflow_id": "restart",
+      "description": "目录从内容重读，地址和图校验不得分离",
+      "observable_failure": "缺失图返回 404"
+    },
+    {
+      "workflow_id": "solve",
+      "description": "独立原边反向残量取消先前占用后才可到 2",
+      "observable_failure": "断开时没有增广路，输出零流和零割"
+    },
+    {
+      "workflow_id": "replay",
+      "description": "回放按实际增广前缀，终局流无法解释早一步",
+      "observable_failure": "越界步数返回 422"
+    },
+    {
+      "workflow_id": "edge",
+      "description": "反弧不应误归相反方向的真实边",
+      "observable_failure": "未知边返回 404"
+    },
+    {
+      "workflow_id": "decomposition",
+      "description": "源汇净流需与内部环分开，逐边必须可合回",
+      "observable_failure": "中间节点不守恒则拒绝"
+    },
+    {
+      "workflow_id": "cut",
+      "description": "相向边影响入边证据，不能加进方向性上界",
+      "observable_failure": "源侧包含汇点则拒绝"
+    },
+    {
+      "workflow_id": "compare",
+      "description": "容量编辑可影响远端未改边流及源侧位置",
+      "observable_failure": "重复编辑或异拓扑拒绝"
+    },
+    {
+      "workflow_id": "certificate",
+      "description": "独立验证者需要完整图和边身份而非可变目录查找",
+      "observable_failure": "缺失图不能签发"
+    },
+    {
+      "workflow_id": "verify",
+      "description": "承认数学等价见证，不把重算轨迹当成真值",
+      "observable_failure": "错摘要、不守恒或界不相等均拒绝"
+    },
+    {
+      "workflow_id": "target",
+      "description": "可行流只承诺下界，自选割只承诺上界",
+      "observable_failure": "非法目标或割拒绝"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "lower-bounds",
+      "task_type": "功能开发",
+      "capability_family": "容量边界",
+      "subject": "边最低承诺",
+      "state": "有上下界的同拓扑图",
+      "invariant": "每边流必须落在合法整数区间且内部守恒",
+      "observable": "得到最优可行流或可核验不可行证据",
+      "primary_mechanism": "capacity",
+      "extension_seam_id": "residual-pair",
+      "workflow_ids": [
+        "solve"
+      ],
+      "source_anchors": [
+        "fluxsluice/graph/model.py",
+        "fluxsluice/engine/residual.py",
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/evidence/certificate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/graph/model.py",
+          "fluxsluice/engine/residual.py",
+          "fluxsluice/evidence/balance.py",
+          "fluxsluice/evidence/certificate.py"
+        ],
+        "functions": [
+          "class Graph",
+          "class Residual",
+          "conserved_value",
+          "verify"
+        ]
+      }
+    },
+    {
+      "id": "upgrade-options",
+      "task_type": "功能开发",
+      "capability_family": "版本化与审计",
+      "subject": "离散扩容选项",
+      "state": "共享预算及互斥集合",
+      "invariant": "联合选择的有效容量须和独立重算一致",
+      "observable": "返回可核对的预算内最优方案",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "edition",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "fluxsluice/graph/edits.py",
+        "fluxsluice/workspace/compare.py",
+        "fluxsluice/engine/solve.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/graph/edits.py",
+          "fluxsluice/workspace/compare.py",
+          "fluxsluice/engine/solve.py"
+        ],
+        "functions": [
+          "revised",
+          "comparison",
+          "solve"
+        ]
+      }
+    },
+    {
+      "id": "fair-delivery",
+      "task_type": "功能开发",
+      "capability_family": "容量边界",
+      "subject": "汇点整数分配",
+      "state": "上游共享且多汇争用",
+      "invariant": "保底优先于总输送量和并列分配规则",
+      "observable": "能见证各汇点实收和不可行原因",
+      "primary_mechanism": "capacity",
+      "extension_seam_id": "cuts",
+      "workflow_ids": [
+        "target"
+      ],
+      "source_anchors": [
+        "fluxsluice/graph/compile.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/evidence/cuts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/graph/compile.py",
+          "fluxsluice/engine/solve.py",
+          "fluxsluice/evidence/balance.py",
+          "fluxsluice/evidence/cuts.py"
+        ],
+        "functions": [
+          "compile_graph",
+          "solve",
+          "conserved_value",
+          "cut"
+        ]
+      }
+    },
+    {
+      "id": "temporal-delivery",
+      "task_type": "功能开发",
+      "capability_family": "容量边界",
+      "subject": "时段发运和库存",
+      "state": "区间容量、延时与离散终点",
+      "invariant": "实际到达与时段发运计量一致",
+      "observable": "交付确定性的逐段到货与不可达证据",
+      "primary_mechanism": "capacity",
+      "extension_seam_id": "search-order",
+      "workflow_ids": [
+        "solve"
+      ],
+      "source_anchors": [
+        "fluxsluice/graph/model.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/evidence/decompose.py",
+        "fluxsluice/evidence/cuts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/graph/model.py",
+          "fluxsluice/engine/solve.py",
+          "fluxsluice/evidence/decompose.py",
+          "fluxsluice/evidence/cuts.py"
+        ],
+        "functions": [
+          "class Graph",
+          "solve",
+          "decompose",
+          "cut"
+        ]
+      }
+    },
+    {
+      "id": "kernel-boundary",
+      "task_type": "代码重构",
+      "capability_family": "容量边界",
+      "subject": "残量与路径选择边界",
+      "state": "当前确定性协议和内部分层",
+      "invariant": "原边身份、回放次序与最优证照保持稳定",
+      "observable": "明确可换选择器边界并用种子流验证",
+      "primary_mechanism": "capacity",
+      "extension_seam_id": "residual-pair",
+      "workflow_ids": [
+        "replay"
+      ],
+      "source_anchors": [
+        "fluxsluice/engine/search.py",
+        "fluxsluice/engine/residual.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/engine/replay.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/engine/search.py",
+          "fluxsluice/engine/residual.py",
+          "fluxsluice/engine/solve.py",
+          "fluxsluice/engine/replay.py"
+        ],
+        "functions": [
+          "explore",
+          "class Residual",
+          "solve",
+          "prefix"
+        ]
+      }
+    },
+    {
+      "id": "branch-replay",
+      "task_type": "功能优化",
+      "capability_family": "状态机",
+      "subject": "从历史帧试走",
+      "state": "步号和手动可行残量路",
+      "invariant": "分支推送与原回放隔离且只按前缀允许值",
+      "observable": "可重读试走历史及终点证据",
+      "primary_mechanism": "state_machine",
+      "extension_seam_id": "timeline",
+      "workflow_ids": [
+        "replay"
+      ],
+      "source_anchors": [
+        "fluxsluice/engine/replay.py",
+        "fluxsluice/engine/residual.py",
+        "fluxsluice/engine/probe.py",
+        "fluxsluice/evidence/cuts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/engine/replay.py",
+          "fluxsluice/engine/residual.py",
+          "fluxsluice/engine/probe.py",
+          "fluxsluice/evidence/cuts.py"
+        ],
+        "functions": [
+          "prefix",
+          "push",
+          "probe",
+          "cut"
+        ]
+      }
+    },
+    {
+      "id": "comparison-attribution",
+      "task_type": "功能优化",
+      "capability_family": "版本化与审计",
+      "subject": "编辑归因",
+      "state": "容量编辑联合改变可达输送",
+      "invariant": "归因不受请求顺序和局部选中割的偶然变化影响",
+      "observable": "能够复算归因和未决范围",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "compare",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "fluxsluice/graph/edits.py",
+        "fluxsluice/workspace/compare.py",
+        "fluxsluice/evidence/cuts.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/graph/edits.py",
+          "fluxsluice/workspace/compare.py",
+          "fluxsluice/evidence/cuts.py"
+        ],
+        "functions": [
+          "revised",
+          "comparison",
+          "cut"
+        ]
+      }
+    },
+    {
+      "id": "bounded-handoff",
+      "task_type": "功能优化",
+      "capability_family": "导出与冻结",
+      "subject": "未完求解交接",
+      "state": "旧最优证书与新未决证据并存",
+      "invariant": "证据必须和同一原图的断点一致",
+      "observable": "可正确验证范围并接着计算",
+      "primary_mechanism": "export_freeze",
+      "extension_seam_id": "verify",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "fluxsluice/evidence/certificate.py",
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/engine/replay.py",
+        "fluxsluice/evidence/target.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/evidence/certificate.py",
+          "fluxsluice/evidence/balance.py",
+          "fluxsluice/engine/replay.py",
+          "fluxsluice/evidence/target.py"
+        ],
+        "functions": [
+          "verify",
+          "conserved_value",
+          "prefix",
+          "evaluate"
+        ]
+      }
+    },
+    {
+      "id": "independent-checks",
+      "task_type": "质量保障",
+      "capability_family": "快照一致性",
+      "subject": "可枚举小容量图",
+      "state": "不同合法最优流和伪造证据",
+      "invariant": "独立参照同时区分最优值和证据真伪",
+      "observable": "可运行验收和反例定位",
+      "primary_mechanism": "snapshot_consistency",
+      "extension_seam_id": "paths",
+      "workflow_ids": [
+        "verify"
+      ],
+      "source_anchors": [
+        "fluxsluice/evidence/certificate.py",
+        "fluxsluice/evidence/cuts.py",
+        "fluxsluice/engine/solve.py",
+        "fluxsluice/engine/replay.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/evidence/certificate.py",
+          "fluxsluice/evidence/cuts.py",
+          "fluxsluice/engine/solve.py",
+          "fluxsluice/engine/replay.py"
+        ],
+        "functions": [
+          "verify",
+          "cut",
+          "solve",
+          "prefix"
+        ]
+      }
+    },
+    {
+      "id": "warm-start-analysis",
+      "task_type": "技术讨论",
+      "capability_family": "版本化与审计",
+      "subject": "容量修改后已有流",
+      "state": "旧流可能越界或仍可行，最优值能保持",
+      "invariant": "区分求解可重用性、证据最优性和轨迹身份",
+      "observable": "给出具体例子的设计裁决",
+      "primary_mechanism": "lineage",
+      "extension_seam_id": "compare",
+      "workflow_ids": [
+        "compare"
+      ],
+      "source_anchors": [
+        "fluxsluice/workspace/compare.py",
+        "fluxsluice/evidence/balance.py",
+        "fluxsluice/engine/replay.py",
+        "fluxsluice/evidence/certificate.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "fluxsluice/workspace/compare.py",
+          "fluxsluice/evidence/balance.py",
+          "fluxsluice/engine/replay.py",
+          "fluxsluice/evidence/certificate.py"
+        ],
+        "functions": [
+          "comparison",
+          "conserved_value",
+          "prefix",
+          "issue"
+        ]
+      }
+    }
+  ]
+}

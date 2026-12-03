@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>矩渠 · 容量图求解</title>
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top"><div class="brand"><span class="mark" aria-hidden="true">⇥</span><strong>矩渠</strong></div><span>容量流工作台</span><a href="#input-panel">导入容量图</a></header>
+  <main>
+    <div class="heading">
+      <div><h1>容量图求解</h1><p id="graph-label">选择一张容量图开始求解</p></div>
+      <div class="controls"><select id="samples" aria-label="合成样例"></select><label for="catalog" class="sr">封存目录</label><select id="catalog"></select><button id="solve" type="button" class="primary">重新求解</button></div>
+    </div>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section aria-label="求解摘要" class="metrics">
+      <div><span>最大流</span><strong id="value">—</strong><small>源点至汇点的净输送量</small></div>
+      <div><span>最小割容量</span><strong id="cut-value">—</strong><small id="cut-edges">等待求解</small></div>
+      <div><span>增广步数</span><strong id="step-count">—</strong><small>可回放每条增广路</small></div>
+    </section>
+    <div class="desk">
+      <section class="panel" aria-labelledby="edge-heading">
+        <div class="panel-head"><div><h2 id="edge-heading">边流量</h2><p>选择一条边查看该步的正反向残量</p></div><span id="step-label" class="tag">第 0 步</span></div>
+        <div class="table-scroll"><table><thead><tr><th>原边</th><th>起点 → 终点</th><th>流量 / 容量</th><th>终局割</th></tr></thead><tbody id="edges"></tbody></table></div>
+        <p id="probe-result" class="inset" aria-live="polite">尚未选择边。</p>
+      </section>
+      <section class="panel" aria-labelledby="trace-heading">
+        <div class="panel-head"><div><h2 id="trace-heading">增广回放</h2><p>拖动步数以检查当时的可行流</p></div></div>
+        <div class="timeline"><div class="timeline-controls"><button type="button" id="prev" aria-label="上一步">‹</button><input id="step" type="range" min="0" value="0" max="0" aria-label="回放步数"><button type="button" id="next" aria-label="下一步">›</button></div><strong id="trace-value">—</strong><ol id="path"></ol></div>
+      </section>
+    </div>
+    <div class="tools">
+      <details class="panel" id="input-panel"><summary>导入容量图</summary><div class="tool"><label for="graph-input">容量图 JSON</label><textarea id="graph-input" spellcheck="false" rows="8"></textarea><button id="ingest" type="button">封存并求解</button></div></details>
+      <details class="panel"><summary>容量对照</summary><div class="tool"><label for="edits">容量编辑 JSON</label><textarea id="edits" rows="3" spellcheck="false">[]</textarea><button id="compare" type="button">重算并对照</button><pre id="compare-result"></pre></div></details>
+      <details class="panel"><summary>割与目标</summary><div class="tool"><label for="side">源侧节点（空格分隔）</label><input id="side"><label for="goal">目标输送量</label><input id="goal" type="number" min="0" max="180000000" value="1"><div class="controls"><button id="check-cut" type="button">试算割</button><button id="target" type="button">按当前步核对目标</button></div><pre id="target-result"></pre></div></details>
+      <details class="panel"><summary>流量分解</summary><div class="tool"><button id="decompose" type="button">分解当前步的流</button><pre id="parts"></pre></div></details>
+      <details class="panel"><summary>交接证书</summary><div class="tool"><button id="export" type="button">下载最优性证书</button><label for="certificate">待核验的证书 JSON</label><textarea id="certificate" rows="4" spellcheck="false"></textarea><button id="verify" type="button">核验证书</button><pre id="verify-result"></pre></div></details>
+    </div>
+  </main>
+</body>
+</html>
