@@ -36,6 +36,7 @@
       <details class="panel"><summary>容量对照</summary><div class="tool"><label for="edits">容量编辑 JSON</label><textarea id="edits" rows="3" spellcheck="false">[]</textarea><button id="compare" type="button">重算并对照</button><pre id="compare-result"></pre></div></details>
       <details class="panel"><summary>割与目标</summary><div class="tool"><label for="side">源侧节点（空格分隔）</label><input id="side"><label for="goal">目标输送量</label><input id="goal" type="number" min="0" max="180000000" value="1"><div class="controls"><button id="check-cut" type="button">试算割</button><button id="target" type="button">按当前步核对目标</button></div><pre id="target-result"></pre></div></details>
       <details class="panel"><summary>流量分解</summary><div class="tool"><button id="decompose" type="button">分解当前步的流</button><pre id="parts"></pre></div></details>
+      <details class="panel" id="bounded-panel"><summary>最低承诺求解</summary><div class="tool"><label for="commitments">逐边最低承诺 JSON（缺省边为零下限）</label><textarea id="commitments" rows="4" spellcheck="false">[]</textarea><div class="controls"><button id="bounded-solve" type="button">带承诺求解</button><button id="bounded-cert" type="button">下载承诺证书</button></div><pre id="bounded-result"></pre></div></details>
       <details class="panel"><summary>交接证书</summary><div class="tool"><button id="export" type="button">下载最优性证书</button><label for="certificate">待核验的证书 JSON</label><textarea id="certificate" rows="4" spellcheck="false"></textarea><button id="verify" type="button">核验证书</button><pre id="verify-result"></pre></div></details>
     </div>
   </main>

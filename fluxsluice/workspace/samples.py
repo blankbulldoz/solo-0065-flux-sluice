@@ -19,4 +19,21 @@ SAMPLES = {
     "corridor": sample("相向廊", "s l r t", [
         ("s0", "s", "l", 6), ("way-1", "l", "r", 2), ("way-2", "l", "r", 3),
         ("way-back", "r", "l", 4), ("gate", "r", "t", 4), ("dry", "l", "t", 0)]),
+    "pledge": sample("平行承诺", "s l r t", [
+        ("feed", "s", "l", 6), ("lane-1", "l", "r", 4), ("lane-2", "l", "r", 3),
+        ("return-way", "r", "l", 4), ("exit", "r", "t", 5), ("spill", "l", "t", 2)]),
+    "deadlock": sample("守恒缺口", "s a b t", [
+        ("into-a", "s", "a", 4), ("into-b", "s", "b", 2),
+        ("a-to-b", "a", "b", 1), ("out-b", "b", "t", 3), ("out-a", "a", "t", 1)]),
+}
+
+# 配套样例的逐边最低承诺；未列出的边沿用零下限
+SAMPLE_COMMITMENTS = {
+    "pledge": [
+        {"edge": "feed", "minimum": 2}, {"edge": "lane-1", "minimum": 2},
+        {"edge": "exit", "minimum": 2}, {"edge": "spill", "minimum": 1}],
+    # into-a 承诺 4 但 a 的全部出边容量只有 a-to-b 1 + out-a 1 = 2，
+    # 每条边自身上下界都合法，联合起来却无法守恒
+    "deadlock": [
+        {"edge": "into-a", "minimum": 4}],
 }

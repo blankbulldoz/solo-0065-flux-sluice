@@ -1,6 +1,9 @@
+from ..engine.bounded_solve import bounded_solve
+from ..engine.bounds import normalize_commitments
 from ..engine.probe import probe
 from ..engine.replay import frame
 from ..engine.solve import solve
+from ..evidence.bounded_certificate import issue_bounded, verify_bounded
 from ..evidence.certificate import issue, verify
 from ..evidence.cuts import cut
 from ..evidence.decompose import decompose
@@ -10,7 +13,7 @@ from ..graph.edits import revised
 from ..graph.errors import MissingError
 from ..graph.fields import fields
 from .compare import comparison
-from .samples import SAMPLES
+from .samples import SAMPLE_COMMITMENTS, SAMPLES
 
 
 class Operations:
@@ -26,7 +29,7 @@ class Operations:
         key = data["sample"]
         if not isinstance(key, str) or key not in SAMPLES:
             raise MissingError("没有该合成样例")
-        return self.sealed(SAMPLES[key])
+        return self.sealed(SAMPLES[key]) | {"commitments": SAMPLE_COMMITMENTS.get(key, [])}
 
     def sealed(self, graph):
         return {"id": self.vault.seal(graph), "graph": graph.document()}
@@ -92,3 +95,22 @@ class Operations:
         fields(data, "id step source_side requested", "目标请求")
         graph = self.vault.get(data["id"])
         return evaluate(graph, solve(graph), data["step"], data["source_side"], data["requested"])
+
+    def bounded_calculate(self, data):
+        fields(data, "id commitments", "承诺求解请求")
+        graph = self.vault.get(data["id"])
+        bounds = normalize_commitments(graph, data["commitments"])
+        result = bounded_solve(graph, bounds)
+        return result.summary(graph)
+
+    def bounded_export(self, data):
+        fields(data, "id commitments", "承诺证书请求")
+        graph = self.vault.get(data["id"])
+        bounds = normalize_commitments(graph, data["commitments"])
+        return issue_bounded(graph, bounded_solve(graph, bounds))
+
+    def bounded_verify(self, data):
+        graph, bounds, report = verify_bounded(data)
+        return report | {"id": self.vault.seal(graph),
+                         "commitments": [{"edge": edge.id, "minimum": bounds[edge.id]}
+                                         for edge in graph.edges if bounds[edge.id]]}

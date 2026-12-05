@@ -5,6 +5,7 @@ let active;
 let result;
 let current;
 let selected;
+let sampleCommitments = [];
 let busy = false;
 
 async function perform(action) {
@@ -25,15 +26,17 @@ async function catalog() {
   if (active && data.some(row => row.id === active.id)) el('catalog').value = active.id;
 }
 
-async function openGraph(document) {
+async function openGraph(document, commitments = []) {
   const nextResult = await api('solve', {id: document.id});
   const nextFrame = await api('replay', {id: document.id, step: nextResult.step_count});
   active = document;
   result = nextResult;
   current = nextFrame;
   selected = undefined;
+  sampleCommitments = commitments;
   el('graph-input').value = JSON.stringify(active.graph, null, 2);
-  for (const id of ['compare-result', 'target-result', 'parts', 'verify-result']) el(id).textContent = '';
+  el('commitments').value = JSON.stringify(commitments, null, 2);
+  for (const id of ['compare-result', 'target-result', 'parts', 'verify-result', 'bounded-result']) el(id).textContent = '';
   summary(active.graph, result);
   draw();
   await catalog();
@@ -71,7 +74,10 @@ function button(id, action, requiresGraph = true) {
 }
 
 el('samples').onchange = () => perform(async () => {
-  if (el('samples').value) await openGraph(await api('sample', {sample: el('samples').value}));
+  if (el('samples').value) {
+    const sealed = await api('sample', {sample: el('samples').value});
+    await openGraph(sealed, sealed.commitments ?? []);
+  }
 });
 el('catalog').onchange = () => perform(async () => {
   if (!el('catalog').value) return;
@@ -111,9 +117,45 @@ button('decompose', async () => {
   display('parts', parts.length ? parts.join('\n') : '当前步的流量为零。');
 });
 button('export', async () => download(`fluxsluice-${active.id.slice(0, 8)}.json`, await api('certificate', {id: active.id})));
+button('bounded-solve', async () => {
+  const data = await api('bounded-solve', {id: active.id, commitments: parsed('commitments')});
+  if (!data.feasible) {
+    const c = data.conflict;
+    display('bounded-result', [
+      '承诺相互冲突，不存在可行流',
+      `见证节点 ${c.witness_nodes.join('、')}（${c.orientation === 'internal' ? '内部守恒缺口' : c.orientation}）`,
+      `入边 ${c.incoming.join('、') || '无'} 最低承诺和 ${c.incoming_minimum}`,
+      `出边 ${c.outgoing.join('、') || '无'} 容量和 ${c.outgoing_capacity}`,
+      `缺口 ${c.deficit}：${c.note}`,
+    ].join('\n'));
+    return;
+  }
+  const rows = data.bounds.map(row => {
+    const flow = data.flow[row.edge];
+    return `${row.edge} · 承诺 ${row.minimum} ≤ 流 ${flow} ≤ 容量 ${row.capacity}`;
+  });
+  display('bounded-result', [
+    `承诺可行 · 最大净输送 ${data.value}`,
+    `夹紧割源侧 ${data.source_side.join('、')}`,
+    ...rows,
+  ].join('\n'));
+});
+button('bounded-cert', async () => {
+  const cert = await api('bounded-certificate', {id: active.id, commitments: parsed('commitments')});
+  const name = cert.format.endsWith('conflict/1') ? 'conflict' : 'bounded';
+  download(`fluxsluice-${name}-${active.id.slice(0, 8)}.json`, cert);
+});
 button('verify', async () => {
-  const data = await api('verify', parsed('certificate'));
-  display('verify-result', `证书通过 · 最优流 ${data.value} · 图地址 ${data.id}`);
+  const certificate = parsed('certificate');
+  if (typeof certificate.format === 'string' && certificate.format.startsWith('fluxsluice-bounded')) {
+    const data = await api('bounded-verify', certificate);
+    display('verify-result', data.feasible
+      ? `承诺证书通过 · 最大净输送 ${data.value} · 图地址 ${data.id}`
+      : `冲突证书通过 · 见证缺口 ${data.conflict.deficit} · 图地址 ${data.id}`);
+  } else {
+    const data = await api('verify', certificate);
+    display('verify-result', `证书通过 · 最优流 ${data.value} · 图地址 ${data.id}`);
+  }
   await catalog();
 }, false);
 

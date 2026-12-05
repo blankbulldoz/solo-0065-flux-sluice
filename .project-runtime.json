@@ -58,6 +58,22 @@
     {
       "workflow_id": "target",
       "command": "python3 -m examples.walk target"
+    },
+    {
+      "workflow_id": "bounded_pledge",
+      "command": "python3 -m examples.walk bounded_pledge"
+    },
+    {
+      "workflow_id": "bounded_certificate",
+      "command": "python3 -m examples.walk bounded_certificate"
+    },
+    {
+      "workflow_id": "bounded_deadlock",
+      "command": "python3 -m examples.walk bounded_deadlock"
+    },
+    {
+      "workflow_id": "bounded_contract",
+      "command": "python3 -m examples.walk bounded_contract"
     }
   ]
 }

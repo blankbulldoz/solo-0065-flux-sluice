@@ -8,7 +8,7 @@ from .requests import running
 
 def orient(client):
     assert '<h1>容量图求解</h1>' in client.request('/')
-    assert len(client.call('samples')) == 3
+    assert len(client.call('samples')) == 5
     assert client.sample('sand')['graph']['name'] == '砂纹分流'
     client.call('sample', {'sample': 'unknown'}, 404)
     return '样例可装载，未知样例已拒绝'
@@ -29,7 +29,8 @@ def ingest(client):
 def restart(client, directory):
     original = client.sample()
     with running(directory) as reopened:
-        assert reopened.call('document', {'id': original['id']}) == original
+        assert reopened.call('document', {'id': original['id']}) == {
+            'id': original['id'], 'graph': original['graph']}
         reopened.call('document', {'id': '0' * 64}, 404)
         assert reopened.call('catalog') == [{'id': original['id'], 'name': original['graph']['name']}]
     return '另一实例复用持久地址；缺失图返回 404'
@@ -139,8 +140,110 @@ def target(client):
     return '以回放步与自选割分别见证达到、不可达、未决'
 
 
+def bounded_pledge(client):
+    sealed = client.sample('pledge')
+    key = sealed['id']
+    commitments = sealed['commitments']
+    assert {item['edge'] for item in commitments} == {'feed', 'lane-1', 'exit', 'spill'}
+    report = client.call('bounded-solve', {'id': key, 'commitments': commitments})
+    assert report['feasible'] and 'conflict' not in report
+    # 缺省边 lane-2、return-way 沿用零下限并出现在逐边口径里
+    assert {row['edge'] for row in report['bounds']} == {
+        edge['id'] for edge in sealed['graph']['edges']}
+    for row in report['bounds']:
+        edge = next(item for item in sealed['graph']['edges'] if item['id'] == row['edge'])
+        assert 0 <= row['minimum'] <= row['capacity'] == edge['capacity']
+    # 每条终局流都落在自身 [最低承诺, 容量] 区间
+    for row in report['bounds']:
+        assert row['minimum'] <= report['flow'][row['edge']] <= row['capacity']
+    # 平行边 lane-1 有承诺 2，撤流只能撤到 2；零下限的 lane-2 可停在零
+    assert report['flow']['lane-1'] >= 2 and report['flow']['lane-2'] >= 0
+    cut = client.call('cut', {'id': key, 'source_side': report['source_side']})
+    bounded_cut = sum(row['capacity'] for row in report['bounds']
+                      if row['edge'] in cut['outgoing']) - sum(
+        row['minimum'] for row in report['bounds'] if row['edge'] in cut['incoming'])
+    assert report['value'] == bounded_cut
+    # 同图零承诺的普通最大流不小于带承诺净输送
+    assert client.call('solve', {'id': key})['value'] >= report['value']
+    return '平行与相向边按各自下限兑现，净输送与承诺割上界夹紧'
+
+
+def bounded_certificate(client):
+    sealed = client.sample('pledge')
+    payload = {'id': sealed['id'], 'commitments': sealed['commitments']}
+    cert = client.call('bounded-certificate', payload)
+    assert cert['format'] == 'fluxsluice-bounded/1' and cert['graph_id'] == sealed['id']
+    with TemporaryDirectory() as another, running(another) as fresh:
+        assert fresh.call('catalog') == []
+        verdict = fresh.call('bounded-verify', cert)
+        assert verdict['valid'] and verdict['feasible']
+        assert verdict['value'] == cert['value']
+        assert verdict['cut']['capacity'] == cert['value']
+        # 核验成功后图被封存，承诺逐边带回
+        assert fresh.call('document', {'id': cert['graph_id']})['graph'] == cert['graph']
+        # 篡改逐边流破坏下界即被拒绝
+        tampered = deepcopy(cert)
+        tampered['flow']['lane-1'] = 0
+        fresh.call('bounded-verify', tampered, 422)
+        # 篡改割使其与净输送不等即被拒绝（['s','l'] 的承诺割上界大于净值）
+        fresh.call('bounded-verify', cert | {'source_side': ['s', 'l']}, 422)
+    return '承诺最优证书可在空实例独立核验，越界流与松割被拒绝'
+
+
+def bounded_deadlock(client):
+    sealed = client.sample('deadlock')
+    key = sealed['id']
+    commitments = sealed['commitments']
+    # 源汇在原图上可达：普通最大流为正
+    assert client.call('solve', {'id': key})['value'] > 0
+    # 但每条边自身上下界都合法
+    for item in commitments:
+        edge = next(e for e in sealed['graph']['edges'] if e['id'] == item['edge'])
+        assert 0 <= item['minimum'] <= edge['capacity']
+    report = client.call('bounded-solve', {'id': key, 'commitments': commitments})
+    assert not report['feasible'] and report['conflict']['deficit'] > 0
+    conflict = report['conflict']
+    # 见证落在无法守恒的内部节点 a：入边承诺 4，全部出边容量只有 2
+    assert conflict['witness_nodes'] == ['a']
+    assert conflict['incoming_minimum'] == 4 and conflict['outgoing_capacity'] == 2
+    assert conflict['incoming'] == ['into-a']
+    assert set(conflict['outgoing']) == {'a-to-b', 'out-a'}
+    cert = client.call('bounded-certificate', {'id': key, 'commitments': commitments})
+    assert cert['format'] == 'fluxsluice-bounded-conflict/1'
+    with TemporaryDirectory() as another, running(another) as fresh:
+        verdict = fresh.call('bounded-verify', cert)
+        assert verdict['valid'] and not verdict['feasible']
+        assert verdict['conflict']['deficit'] == 2
+        # 凭空伪造的见证（不满足不等式）必须被拒绝
+        fresh.call('bounded-verify', cert | {'witness_nodes': ['b']}, 422)
+        fresh.call('bounded-verify', cert | {'witness_nodes': ['s', 'a', 'b', 't']}, 422)
+    return '源汇可达但内部节点守恒缺口由独立可核见证锁定'
+
+
+def bounded_contract(client):
+    key = client.sample('pledge')['id']
+    # 承诺边未知、重复、下限超容量、字段缺失均按合同拒绝
+    client.call('bounded-solve', {'id': key, 'commitments': [
+        {'edge': 'ghost', 'minimum': 1}]}, 422)
+    client.call('bounded-solve', {'id': key, 'commitments': [
+        {'edge': 'feed', 'minimum': 1}, {'edge': 'feed', 'minimum': 2}]}, 422)
+    client.call('bounded-solve', {'id': key, 'commitments': [
+        {'edge': 'feed', 'minimum': 7}]}, 422)
+    client.call('bounded-solve', {'id': key, 'commitments': [
+        {'edge': 'feed'}]}, 422)
+    client.call('bounded-solve', {'id': key, 'commitments': {}}, 422)
+    # 空承诺列表合法并等价零下限
+    zero = client.call('bounded-solve', {'id': key, 'commitments': []})
+    plain = client.call('solve', {'id': key})
+    assert zero['feasible'] and zero['flow'] == plain['flow']
+    client.call('bounded-solve', {'id': '0' * 64, 'commitments': []}, 404)
+    return '承诺合同错误返回 422，缺失图返回 404，空承诺等价零下限'
+
+
 FLOWS = {workflow.__name__: workflow for workflow in (orient, ingest, restart, solve, replay, edge,
-                                           decomposition, cut, compare, certificate, verify, target)}
+                                           decomposition, cut, compare, certificate, verify, target,
+                                           bounded_pledge, bounded_certificate, bounded_deadlock,
+                                           bounded_contract)}
 
 
 def main():
