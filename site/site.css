@@ -261,6 +261,10 @@ tr[data-active=true] {
   color: var(--gold);
 }
 
+.timeline li.manual {
+  font-weight: 650;
+}
+
 button,select,textarea,input {
   font: inherit;
   color: inherit;

@@ -5,6 +5,7 @@ let active;
 let result;
 let current;
 let selected;
+let branch = null;
 let busy = false;
 
 async function perform(action) {
@@ -32,31 +33,45 @@ async function openGraph(document) {
   result = nextResult;
   current = nextFrame;
   selected = undefined;
+  branch = null;
+  el('branch-off').disabled = true;
   el('graph-input').value = JSON.stringify(active.graph, null, 2);
-  for (const id of ['compare-result', 'target-result', 'parts', 'verify-result']) el(id).textContent = '';
+  for (const id of ['compare-result', 'target-result', 'parts', 'verify-result', 'branch-result']) el(id).textContent = '';
   summary(active.graph, result);
   draw();
   await catalog();
 }
 
 async function seek(step) {
-  current = await api('replay', {id: active.id, step});
+  current = branch
+    ? await api('branch', {id: active.id, step: branch.base, manual: branch.manual, at: step})
+    : await api('replay', {id: active.id, step});
   draw();
   await inspect();
 }
 
 function draw() {
-  frame(active.graph, current, result.cut, selected, edge => perform(async () => {
+  const cut = branch ? current.cut : result.cut;
+  frame(active.graph, current, cut, selected, edge => perform(async () => {
     selected = edge;
     draw();
     await inspect();
     [...el('edges').querySelectorAll('button')].find(button => button.textContent === edge)?.focus();
   }));
   el('probe-result').textContent = selected ? `${selected} · 正在读取残量` : '尚未选择边。';
+  el('branch-result').textContent = branch
+    ? `分支起点 第 ${branch.base} 步 · 手动 ${branch.manual.length} 步 · 自动 ${current.total_steps - branch.base - branch.manual.length} 步 · 终局割容量 ${current.cut.capacity} · 源侧 ${current.cut.source_side.join('、')}`
+    : '';
 }
 
 async function inspect() {
   if (!selected) return;
+  if (branch) {
+    const edge = active.graph.edges.find(row => row.id === selected);
+    const flow = current.flow[selected];
+    el('probe-result').textContent = `${selected} · 正向剩余 ${edge.capacity - flow} · 可撤回 ${flow}`;
+    return;
+  }
   const data = await api('edge', {id: active.id, step: current.index, edge: selected});
   el('probe-result').textContent = `${data.edge} · 正向剩余 ${data.arcs[0].remaining} · 可撤回 ${data.arcs[1].remaining}`;
 }
@@ -97,7 +112,28 @@ button('check-cut', async () => {
   const data = await api('cut', {id: active.id, source_side: sourceSide()});
   display('target-result', `割容量 ${data.capacity} · 出边 ${data.outgoing.join('、') || '无'} · 入边 ${data.incoming.join('、') || '无'}`);
 });
+button('trial', async () => {
+  const path = parsed('trial-path');
+  const units = el('trial-units').valueAsNumber;
+  if (!Number.isInteger(units)) throw new Error('请输入整数推送量');
+  const base = branch ? branch.base : current.index;
+  const manual = [...(branch ? branch.manual : []), {path, units}];
+  const frame = await api('branch', {id: active.id, step: base, manual, at: base + manual.length});
+  branch = {base, manual};
+  current = frame;
+  el('branch-off').disabled = false;
+  notice(`试走已接受：第 ${base} 步起分支，手动 ${manual.length} 步后自动续解，共 ${frame.total_steps} 步。`);
+  draw();
+  await inspect();
+});
+button('branch-off', async () => {
+  branch = null;
+  el('branch-off').disabled = true;
+  await seek(Math.min(current.index, result.step_count));
+  notice('已回到原回放。');
+});
 button('target', async () => {
+  if (branch) throw new Error('试走分支中，目标核对基于原回放，请先回到原回放');
   const desired = el('goal').valueAsNumber;
   if (!Number.isInteger(desired)) throw new Error('请输入整数目标');
   const data = await api('target', {id: active.id, step: current.index, source_side: sourceSide(), requested: desired});

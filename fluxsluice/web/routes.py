@@ -2,7 +2,8 @@ PREFIX = "/sluice/v1/"
 ROUTES = {
     "samples": ("GET", "samples"), "sample": ("POST", "load_sample"),
     "catalog": ("GET", "catalog"), "graph": ("POST", "ingest"), "document": ("POST", "document"),
-    "solve": ("POST", "calculate"), "replay": ("POST", "replay"), "edge": ("POST", "inspect"),
+    "solve": ("POST", "calculate"), "replay": ("POST", "replay"), "branch": ("POST", "divert"),
+    "edge": ("POST", "inspect"),
     "decompose": ("POST", "dissect"), "cut": ("POST", "choose_cut"), "compare": ("POST", "compare"),
     "certificate": ("POST", "export"), "verify": ("POST", "verify"), "target": ("POST", "target"),
 }

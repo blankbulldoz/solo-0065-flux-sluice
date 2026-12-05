@@ -1,3 +1,4 @@
+from ..engine.branch import branch_frame, divert
 from ..engine.probe import probe
 from ..engine.replay import frame
 from ..engine.solve import solve
@@ -52,6 +53,12 @@ class Operations:
         fields(data, "id step", "回放请求")
         graph = self.vault.get(data["id"])
         return frame(graph, solve(graph), data["step"])
+
+    def divert(self, data):
+        fields(data, "id step manual at", "试走请求")
+        graph = self.vault.get(data["id"])
+        branch = divert(graph, solve(graph), data["step"], data["manual"])
+        return branch_frame(graph, branch, data["at"])
 
     def inspect(self, data):
         fields(data, "id step edge", "边探针请求")
