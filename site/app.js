@@ -1,5 +1,5 @@
 import {api, download, el, notice, option, parsed} from './client.js';
-import {frame, summary} from './presentation.js';
+import {attributionText, frame, summary} from './presentation.js';
 
 let active;
 let result;
@@ -33,7 +33,7 @@ async function openGraph(document) {
   current = nextFrame;
   selected = undefined;
   el('graph-input').value = JSON.stringify(active.graph, null, 2);
-  for (const id of ['compare-result', 'target-result', 'parts', 'verify-result']) el(id).textContent = '';
+  for (const id of ['compare-result', 'attribution-result', 'target-result', 'parts', 'verify-result']) el(id).textContent = '';
   summary(active.graph, result);
   draw();
   await catalog();
@@ -91,6 +91,19 @@ button('compare', async () => {
   const data = await api('compare', {id: active.id, edits: parsed('edits')});
   const changes = data.changes.map(row => `${row.edge} · 容量 ${row.capacity_before} → ${row.capacity_after} · 流 ${row.flow_before} → ${row.flow_after} · ${row.cut_before ? '在割' : '割外'} → ${row.cut_after ? '在割' : '割外'}`);
   display('compare-result', [`最大流 ${data.value_before} → ${data.value_after}，差值 ${data.delta}`, ...changes].join('\n'));
+  display('attribution-result', '');
+  await catalog();
+});
+button('attribute', async () => {
+  const edits = parsed('edits');
+  const raw = el('budget').value.trim();
+  const budget = raw === '' ? 12 : Number(raw);
+  if (!Number.isInteger(budget) || budget < 0) throw new Error('预算须为非负整数');
+  const data = await api('compare', {id: active.id, edits, budget});
+  const changes = data.changes.map(row => `${row.edge} · 容量 ${row.capacity_before} → ${row.capacity_after} · 流 ${row.flow_before} → ${row.flow_after}`);
+  display('compare-result', [`根对照 · 最大流 ${data.value_before} → ${data.value_after}，差值 ${data.delta}`, ...changes].join('\n'));
+  if (!data.attribution) throw new Error('服务端未返回归因证据');
+  display('attribution-result', attributionText(data.attribution));
   await catalog();
 });
 button('check-cut', async () => {

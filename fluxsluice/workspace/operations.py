@@ -7,8 +7,9 @@ from ..evidence.decompose import decompose
 from ..evidence.target import evaluate
 from ..graph.compile import compile_graph
 from ..graph.edits import revised
-from ..graph.errors import MissingError
+from ..graph.errors import InputError, MissingError
 from ..graph.fields import fields
+from .attribution import DEFAULT_BUDGET, attribute, parse_budget
 from .compare import comparison
 from .samples import SAMPLES
 
@@ -72,12 +73,49 @@ class Operations:
         if isinstance(data, dict) and "after" in data:
             fields(data, "id after", "封存图对照")
             return comparison(self.vault.get(data["id"]), self.vault.get(data["after"]))
-        fields(data, "id edits", "容量对照")
+        if not isinstance(data, dict) or "id" not in data or "edits" not in data:
+            raise InputError("容量对照需要字段：id edits")
+        extras = set(data) - {"id", "edits", "budget", "recompute_budget",
+                               "max_recomputes", "attribution"}
+        if extras:
+            raise InputError("容量对照仅接受字段：id edits，可选 budget")
         before = self.vault.get(data["id"])
-        after = revised(before, data["edits"])
+        edits = data["edits"]
+        after = revised(before, edits)
         report = comparison(before, after)
         self.vault.seal(after)
+        budget = self._attribution_budget(data)
+        if budget is None and data.get("attribution"):
+            flag = data["attribution"]
+            budget = parse_budget(flag if type(flag) is int else DEFAULT_BUDGET)
+        if budget is not None:
+            report["attribution"] = attribute(before, edits, budget, root=report,
+                                              seal=self.vault.seal)
         return report
+
+    def attribute(self, data):
+        if not isinstance(data, dict) or "id" not in data or "edits" not in data:
+            raise InputError("归因请求需要字段：id edits")
+        if set(data) - {"id", "edits", "budget", "recompute_budget",
+                        "max_recomputes", "attribution"}:
+            raise InputError("归因请求仅接受字段：id edits，可选 budget")
+        before = self.vault.get(data["id"])
+        edits = data["edits"]
+        after = revised(before, edits)
+        report = comparison(before, after)
+        self.vault.seal(after)
+        budget = self._attribution_budget(data, default=DEFAULT_BUDGET)
+        attribution_report = attribute(before, edits, budget, root=report,
+                                       seal=self.vault.seal)
+        # 既支持 data['attribution'] 的嵌套读法，也支持直接读取报告字段。
+        return {**report, "attribution": attribution_report, **attribution_report}
+
+    @staticmethod
+    def _attribution_budget(data, default=None):
+        for key in ("budget", "recompute_budget", "max_recomputes"):
+            if key in data:
+                return parse_budget(data[key], default=default)
+        return default
 
     def export(self, data):
         fields(data, "id", "证书请求")
