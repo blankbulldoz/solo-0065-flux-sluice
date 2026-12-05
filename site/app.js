@@ -111,9 +111,25 @@ button('decompose', async () => {
   display('parts', parts.length ? parts.join('\n') : '当前步的流量为零。');
 });
 button('export', async () => download(`fluxsluice-${active.id.slice(0, 8)}.json`, await api('certificate', {id: active.id})));
+button('handoff', async () => {
+  const document = await api('handoff', {id: active.id, breakpoint: current.index, source_side: sourceSide()});
+  await download(`fluxsluice-handoff-${active.id.slice(0, 8)}-step${current.index}.json`, document);
+});
 button('verify', async () => {
   const data = await api('verify', parsed('certificate'));
-  display('verify-result', `证书通过 · 最优流 ${data.value} · 图地址 ${data.id}`);
+  const interval = data.closed
+    ? `界已夹紧 · ${data.lower}`
+    : `区间未夹紧 · 下界 ${data.lower} ≤ 最大流 ≤ 上界 ${data.upper}`;
+  const breakpoint = 'breakpoint' in data ? ` · 断点第 ${data.breakpoint} 步` : '';
+  display('verify-result', `证书通过 · ${interval}${breakpoint} · 图地址 ${data.id}`);
+  await catalog();
+}, false);
+button('resume', async () => {
+  const data = await api('resume', parsed('certificate'));
+  const reverse = data.continued_steps
+    .flatMap(step => step.path).filter(arc => arc.direction === -1).map(arc => arc.edge);
+  display('verify-result',
+    `已从第 ${data.breakpoint} 步接续 · 新增 ${data.continued_step_count} 步 · 总步号至 ${data.step_count} · 输送量 ${data.value} · 撤流边 ${reverse.join('、') || '无'}`);
   await catalog();
 }, false);
 

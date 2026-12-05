@@ -2,8 +2,8 @@ from .arc import Arc
 
 
 class Residual:
-    def __init__(self, graph):
-        self.flow = {edge.id: 0 for edge in graph.edges}
+    def __init__(self, graph, seed=None):
+        self.flow = {edge.id: 0 for edge in graph.edges} if seed is None else dict(seed)
         self.outgoing = {vertex: [] for vertex in graph.nodes}
         for edge in graph.edges:
             for direction in (1, -1):

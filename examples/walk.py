@@ -139,8 +139,64 @@ def target(client):
     return '以回放步与自选割分别见证达到、不可达、未决'
 
 
+def handoff(client):
+    key = client.sample()['id']
+    witness = client.call('handoff', {'id': key, 'breakpoint': 1, 'source_side': ['s']})
+    assert witness['format'] == 'fluxsluice-handoff/1'
+    assert witness['graph_id'] == key and witness['breakpoint'] == 1
+    assert (witness['lower'], witness['upper']) == (1, 2)
+    assert witness['flow']['e3'] == 1 and len(witness['steps']) == 1
+    assert witness['steps'][0]['path'][1] == {'edge': 'e3', 'direction': 1}
+    optimum = client.call('certificate', {'id': key})
+    final = client.call('solve', {'id': key})
+    corridor = client.sample('corridor')['id']
+    foreign = client.call('handoff', {'id': corridor, 'breakpoint': 1, 'source_side': ['s']})
+    with TemporaryDirectory() as another, running(another) as fresh:
+        assert fresh.call('catalog') == []
+        checked = fresh.call('verify', deepcopy(witness))
+        assert checked['valid'] and checked['closed'] is False
+        assert (checked['lower'], checked['upper']) == (1, 2)
+        assert fresh.call('document', {'id': key})['graph'] == witness['graph']
+        legacy = fresh.call('verify', deepcopy(optimum))
+        assert legacy['valid'] and legacy['closed'] and legacy['value'] == 2
+        fresh.call('verify', witness | {'breakpoint': 0}, 422)
+        fresh.call('verify', witness | {'flow': witness['flow'] | {'e1': 0}}, 422)
+        fresh.call('verify', witness | {'flow': dict(final['flow'])}, 422)
+        fresh.call('verify', witness | {'graph_id': foreign['graph_id']}, 422)
+        fresh.call('verify', witness | {'graph': foreign['graph']}, 422)
+        fresh.call('verify', witness | {'upper': 1}, 422)
+    return '未完证据与完整旧证书均可在空目录独立核验；改断点、逐边流或换图均拒绝'
+
+
+def resume(client):
+    key = client.sample()['id']
+    witness = client.call('handoff', {'id': key, 'breakpoint': 1, 'source_side': ['s']})
+    canonical_step = client.call('replay', {'id': key, 'step': 2})['step']
+    final = client.call('solve', {'id': key})
+    with TemporaryDirectory() as another, running(another) as fresh:
+        fresh.call('verify', deepcopy(witness))
+        continued = fresh.call('resume', deepcopy(witness))
+        assert continued['breakpoint'] == 1 and continued['step_count'] == 2
+        assert continued['continued_step_count'] == 1
+        continued_path = [(arc['edge'], arc['direction'])
+                          for arc in continued['continued_steps'][0]['path']]
+        canonical_path = [(arc['edge'], arc['direction']) for arc in canonical_step['path']]
+        assert continued_path == canonical_path
+        reverse = [arc for arc in continued['continued_steps'][0]['path'] if arc['direction'] == -1]
+        assert reverse == [{'edge': 'e3', 'direction': -1}]
+        assert continued['flow'] == final['flow'] and continued['value'] == 2
+        fresh.call('resume', client.call('certificate', {'id': key}), 422)
+        fresh.call('resume', witness | {'breakpoint': 0}, 422)
+        complete = client.call('handoff', {'id': key, 'breakpoint': 2,
+                                           'source_side': final['source_side']})
+        done = fresh.call('resume', deepcopy(complete))
+        assert done['continued_step_count'] == 0 and done['value'] == 2
+    return '从断点续算的第 2 步与全新回放同号且同样反向撤 e3，终局流一致'
+
+
 FLOWS = {workflow.__name__: workflow for workflow in (orient, ingest, restart, solve, replay, edge,
-                                           decomposition, cut, compare, certificate, verify, target)}
+                                           decomposition, cut, compare, certificate, verify, target,
+                                           handoff, resume)}
 
 
 def main():

@@ -23,7 +23,8 @@
         "fluxsluice/engine/residual.py",
         "fluxsluice/engine/search.py",
         "fluxsluice/engine/solve.py",
-        "fluxsluice/engine/steps.py"
+        "fluxsluice/engine/steps.py",
+        "fluxsluice/engine/continuation.py"
       ]
     },
     {
@@ -45,7 +46,8 @@
         "fluxsluice/evidence/decompose.py",
         "fluxsluice/evidence/trails.py",
         "fluxsluice/evidence/target.py",
-        "fluxsluice/evidence/certificate.py"
+        "fluxsluice/evidence/certificate.py",
+        "fluxsluice/evidence/handoff.py"
       ]
     },
     {
@@ -331,6 +333,51 @@
         "POST /sluice/v1/target",
         "可行流只承诺下界，自选割只承诺上界",
         "按步和割得出达到、未决、不可达"
+      ]
+    },
+    {
+      "id": "handoff",
+      "name": "未完求解交接",
+      "entry": "POST /sluice/v1/handoff · POST /sluice/v1/verify",
+      "success": "空目录实例独立核验断点证据与完整旧证书并保留界区间",
+      "failure": "改断点、逐边流或图身份错配一律拒绝",
+      "module_ids": [
+        "orchestration",
+        "model",
+        "vault",
+        "solver",
+        "trace",
+        "proof",
+        "transport",
+        "desk"
+      ],
+      "verification": "python3 -m examples.walk handoff",
+      "steps": [
+        "POST /sluice/v1/handoff 冻结断点、增广弧、可行流与候选割",
+        "空目录重编译原图并重放前缀，独立重算下界上界",
+        "下界未夹到上界显示区间；错图、错步、改流均拒绝"
+      ]
+    },
+    {
+      "id": "resume",
+      "name": "断点接续计算",
+      "entry": "POST /sluice/v1/resume",
+      "success": "续算步号接续断点且撤流身份与全新回放一致",
+      "failure": "非交接证据或未核验断点拒绝接续",
+      "module_ids": [
+        "orchestration",
+        "model",
+        "vault",
+        "solver",
+        "proof",
+        "transport",
+        "desk"
+      ],
+      "verification": "python3 -m examples.walk resume",
+      "steps": [
+        "POST /sluice/v1/resume 先核验再以种子流重建残量",
+        "同一广度优先选择器续算，步号从断点之后接续",
+        "终局流与全新求解一致，最优断点续算零新增步"
       ]
     }
   ],

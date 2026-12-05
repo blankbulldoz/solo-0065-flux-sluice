@@ -58,6 +58,14 @@
     {
       "workflow_id": "target",
       "command": "python3 -m examples.walk target"
+    },
+    {
+      "workflow_id": "handoff",
+      "command": "python3 -m examples.walk handoff"
+    },
+    {
+      "workflow_id": "resume",
+      "command": "python3 -m examples.walk resume"
     }
   ]
 }

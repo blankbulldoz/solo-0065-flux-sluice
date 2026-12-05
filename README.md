@@ -19,6 +19,7 @@ python3 -m fluxsluice
 - 拖动回放步数查看当时的流。点击原边可查看两向残量。流量分解使用当前步的可行流。
 - 在“割与目标”中，割使用源侧节点，目标下界取当前回放步。选择不同的源侧能改变已知上界；未决表示给定证据未夹紧目标。
 - 从“交接证书”下载完整图、逐边流与割。可在另一个空目录实例粘贴证书核验。核验成功保存图，证书的流可以与当前选择器的终局解不同。
+- “下载当前断点的未完证据”按当前回放步签发 `fluxsluice-handoff/1`：携带原图与地址、断点、逐步增广弧（含反向撤流）、断点可行流、候选割和当时的下界/上界。空目录实例核验时独立重放断点前缀并重算上下界；下界未夹到上界时显示区间而非报错。“从断点接续计算”热启求解，续算步号紧接断点，撤流边身份与全新求解一致。只改断点、逐边流或换成别的图的证据都会被拒绝。
 
 ## 图与 API
 
@@ -48,7 +49,9 @@ python3 -m fluxsluice
 | `target` | POST | `id, step, source_side, requested`，输送下界、割上界与目标状态 |
 | `compare` | POST | `id, edits` 或 `id, after`，两图各自重算、割和变化边。`edits` 项为 `{edge, capacity}` |
 | `certificate` | POST | `id`，`fluxsluice-optimum/1` 最优性证书 |
-| `verify` | POST | 完整证书，返回核验值、割与封存图地址 |
+| `handoff` | POST | `id, breakpoint, source_side`，`fluxsluice-handoff/1` 断点交接证据 |
+| `verify` | POST | 完整证书或交接证据，返回核验值、界区间、割与封存图地址 |
+| `resume` | POST | 交接证据，核验后从断点热启，返回接续步号、续算增广路与终局流 |
 
 ## 验证
 
@@ -57,4 +60,4 @@ python3 -m compileall -q fluxsluice examples
 python3 -m examples.walk all
 ```
 
-`python3 -m examples.walk replay` 可单独检查改道梯的反向增广。其余名称通过 `python3 -m examples.walk --help` 查看。检查使用临时目录和回环 HTTP 服务，保留用户图目录。正式自动化测试套件延后。
+`python3 -m examples.walk replay` 可单独检查改道梯的反向增广。其余名称通过 `python3 -m examples.walk --help` 查看。检查使用临时目录和回环 HTTP 服务，保留用户图目录。`handoff` 在空目录实例独立核验未完证据与完整旧证书，并演示改断点、逐边流或换图均被拒绝；`resume` 核对热启续算步号与撤流身份。正式自动化测试套件延后。

@@ -4,6 +4,8 @@ from ..graph.fields import fields, integer
 from ..graph.identity import graph_id
 from .balance import conserved_value
 from .cuts import cut
+from .handoff import FORMAT as HANDOFF_FORMAT
+from .handoff import verify as verify_handoff
 
 FORMAT = "fluxsluice-optimum/1"
 
@@ -26,3 +28,15 @@ def verify(document):
     if value != lower or value != upper["capacity"]:
         raise InputError(f"声明值 {value}、流量 {lower} 与割容量 {upper['capacity']} 须相等")
     return graph, value, upper
+
+
+def verify_document(document):
+    if not isinstance(document, dict) or "format" not in document:
+        return verify(document)
+    if document["format"] == HANDOFF_FORMAT:
+        return verify_handoff(document)
+    if document["format"].startswith("fluxsluice-handoff/"):
+        raise InputError("交接证据格式版本未知")
+    graph, value, upper = verify(document)
+    return {"graph": graph, "value": value, "cut": upper, "lower": value,
+            "upper": upper, "closed": True}

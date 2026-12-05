@@ -3,10 +3,7 @@ from .search import explore, path_to
 from .steps import Solution, Step
 
 
-def solve(graph):
-    residual = Residual(graph)
-    history = []
-    value = 0
+def advance(graph, residual, history, value):
     while True:
         parents = explore(residual, graph.source, graph.sink)
         path = path_to(parents, graph.sink)
@@ -16,3 +13,7 @@ def solve(graph):
         residual.push(path, units)
         value += units
         history.append(Step(units, path))
+
+
+def solve(graph):
+    return advance(graph, Residual(graph), [], 0)

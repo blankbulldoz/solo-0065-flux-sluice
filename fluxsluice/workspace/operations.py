@@ -1,13 +1,15 @@
+from ..engine.continuation import resume
 from ..engine.probe import probe
 from ..engine.replay import frame
 from ..engine.solve import solve
-from ..evidence.certificate import issue, verify
+from ..evidence.certificate import issue, verify_document
 from ..evidence.cuts import cut
 from ..evidence.decompose import decompose
+from ..evidence.handoff import issue as issue_handoff
 from ..evidence.target import evaluate
 from ..graph.compile import compile_graph
 from ..graph.edits import revised
-from ..graph.errors import MissingError
+from ..graph.errors import InputError, MissingError
 from ..graph.fields import fields
 from .compare import comparison
 from .samples import SAMPLES
@@ -84,9 +86,30 @@ class Operations:
         graph = self.vault.get(data["id"])
         return issue(graph, solve(graph))
 
+    def handoff(self, data):
+        fields(data, "id breakpoint source_side", "交接证据请求")
+        graph = self.vault.get(data["id"])
+        return issue_handoff(graph, solve(graph), data["breakpoint"], data["source_side"])
+
     def verify(self, data):
-        graph, value, bound = verify(data)
-        return {"id": self.vault.seal(graph), "value": value, "cut": bound, "valid": True}
+        outcome = verify_document(data)
+        graph = outcome["graph"]
+        sealed = self.vault.seal(graph)
+        if "cut" in outcome:
+            return {"id": sealed, "value": outcome["value"], "cut": outcome["cut"],
+                    "lower": outcome["lower"], "upper": outcome["upper"]["capacity"],
+                    "closed": True, "valid": True}
+        return {"id": sealed, "value": outcome["lower"], "cut": outcome["upper"],
+                "lower": outcome["lower"], "upper": outcome["upper"]["capacity"],
+                "closed": outcome["closed"], "breakpoint": outcome["breakpoint"], "valid": True}
+
+    def continue_handoff(self, data):
+        outcome = verify_document(data)
+        if "breakpoint" not in outcome:
+            raise InputError("接续计算只接受未完交接证据")
+        graph = outcome["graph"]
+        self.vault.seal(graph)
+        return resume(graph, outcome["breakpoint"], outcome["flow"], outcome["lower"])
 
     def target(self, data):
         fields(data, "id step source_side requested", "目标请求")
