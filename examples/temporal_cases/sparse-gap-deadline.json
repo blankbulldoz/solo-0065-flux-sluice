@@ -1,0 +1,112 @@
+{
+  "format": "fluxsluice-temporal-plan/1",
+  "name": "万刻空窗与到期末班",
+  "source": "s",
+  "sink": "t",
+  "nodes": [
+    "s",
+    "hub",
+    "x",
+    "t"
+  ],
+  "deadline": 10000,
+  "supply": 40,
+  "storage": {
+    "hub": 20,
+    "x": 20
+  },
+  "edges": [
+    {
+      "id": "feed-a",
+      "tail": "s",
+      "head": "hub",
+      "transit": 100,
+      "schedule": [
+        {
+          "time": 0,
+          "capacity": 20
+        }
+      ]
+    },
+    {
+      "id": "exit-early",
+      "tail": "hub",
+      "head": "t",
+      "transit": 100,
+      "schedule": [
+        {
+          "time": 100,
+          "capacity": 5
+        }
+      ]
+    },
+    {
+      "id": "exit-last",
+      "tail": "hub",
+      "head": "t",
+      "transit": 1000,
+      "schedule": [
+        {
+          "time": 9000,
+          "capacity": 15
+        }
+      ]
+    },
+    {
+      "id": "feed-b",
+      "tail": "s",
+      "head": "x",
+      "transit": 10,
+      "schedule": [
+        {
+          "time": 0,
+          "capacity": 8
+        },
+        {
+          "time": 500,
+          "capacity": 8
+        }
+      ]
+    },
+    {
+      "id": "exit-b",
+      "tail": "x",
+      "head": "t",
+      "transit": 5,
+      "schedule": [
+        {
+          "time": 10,
+          "capacity": 8
+        },
+        {
+          "time": 510,
+          "capacity": 8
+        }
+      ]
+    },
+    {
+      "id": "hub-x",
+      "tail": "hub",
+      "head": "x",
+      "transit": 100,
+      "schedule": [
+        {
+          "time": 2000,
+          "capacity": 3
+        }
+      ]
+    },
+    {
+      "id": "x-hub",
+      "tail": "x",
+      "head": "hub",
+      "transit": 100,
+      "schedule": [
+        {
+          "time": 3000,
+          "capacity": 3
+        }
+      ]
+    }
+  ]
+}

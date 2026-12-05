@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 from ..graph.errors import InputError, MissingError
 from ..workspace.operations import Operations
 from ..workspace.vault import Vault
-from .protocol import read_json
-from .routes import PREFIX, ROUTES
+from .protocol import TEMPORAL_BODY_LIMIT, read_json
+from .routes import LARGE_BODY_ROUTES, PREFIX, ROUTES
 
 STATIC = Path(__file__).resolve().parents[2] / "site"
 MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
@@ -44,7 +44,12 @@ class Handler(BaseHTTPRequestHandler):
                 if method != expected:
                     self.json(405, {"error": "接口不支持该请求方法"}, [("Allow", expected)])
                     return
-                data = read_json(self) if method == "POST" else {}
+                if method == "POST":
+                    route_name = path[len(PREFIX):]
+                    limit = TEMPORAL_BODY_LIMIT if route_name in LARGE_BODY_ROUTES else None
+                    data = read_json(self, limit) if limit is not None else read_json(self)
+                else:
+                    data = {}
                 self.json(200, getattr(self.server.operations, operation)(data))
                 return
             if method == "GET":

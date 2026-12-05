@@ -1,0 +1,92 @@
+{
+  "format": "fluxsluice-temporal-plan/1",
+  "name": "密集中继",
+  "source": "s",
+  "sink": "t",
+  "nodes": [
+    "s",
+    "a",
+    "b",
+    "t"
+  ],
+  "deadline": 5,
+  "supply": 12,
+  "storage": {
+    "a": 4,
+    "b": 3
+  },
+  "edges": [
+    {
+      "id": "feed-a",
+      "tail": "s",
+      "head": "a",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 0,
+          "capacity": 6
+        },
+        {
+          "time": 1,
+          "capacity": 6
+        }
+      ]
+    },
+    {
+      "id": "feed-b",
+      "tail": "s",
+      "head": "b",
+      "transit": 2,
+      "schedule": [
+        {
+          "time": 0,
+          "capacity": 5
+        }
+      ]
+    },
+    {
+      "id": "relay-ab",
+      "tail": "a",
+      "head": "b",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 1,
+          "capacity": 4
+        },
+        {
+          "time": 2,
+          "capacity": 4
+        }
+      ]
+    },
+    {
+      "id": "exit-a",
+      "tail": "a",
+      "head": "t",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 2,
+          "capacity": 3
+        }
+      ]
+    },
+    {
+      "id": "exit-b",
+      "tail": "b",
+      "head": "t",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 2,
+          "capacity": 5
+        },
+        {
+          "time": 3,
+          "capacity": 5
+        }
+      ]
+    }
+  ]
+}

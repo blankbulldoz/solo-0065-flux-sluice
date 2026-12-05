@@ -1,0 +1,46 @@
+{
+  "format": "fluxsluice-temporal-plan/1",
+  "name": "库存一闸",
+  "source": "s",
+  "sink": "t",
+  "nodes": [
+    "s",
+    "w",
+    "t"
+  ],
+  "deadline": 6,
+  "supply": 10,
+  "storage": {
+    "w": 3
+  },
+  "edges": [
+    {
+      "id": "feed",
+      "tail": "s",
+      "head": "w",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 0,
+          "capacity": 10
+        }
+      ]
+    },
+    {
+      "id": "haul",
+      "tail": "w",
+      "head": "t",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 1,
+          "capacity": 3
+        },
+        {
+          "time": 4,
+          "capacity": 3
+        }
+      ]
+    }
+  ]
+}

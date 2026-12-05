@@ -49,6 +49,24 @@
       ]
     },
     {
+      "id": "temporal",
+      "name": "离散时段送达",
+      "responsibility": "时段计划校验、事件压缩时间展开整数最大流、库存区间报告与最优性证书核验",
+      "paths": [
+        "fluxsluice/temporal/model.py",
+        "fluxsluice/temporal/compile.py",
+        "fluxsluice/temporal/network.py",
+        "fluxsluice/temporal/solver.py",
+        "fluxsluice/temporal/verify.py",
+        "fluxsluice/temporal/reference.py",
+        "fluxsluice/temporal/scenarios.py",
+        "fluxsluice/temporal/__main__.py",
+        "examples/temporal_check.py",
+        "tests/test_temporal.py",
+        "site/temporal.js"
+      ]
+    },
+    {
       "id": "vault",
       "name": "封存目录",
       "responsibility": "持久内容地址及独立读回校验",
@@ -331,6 +349,24 @@
         "POST /sluice/v1/target",
         "可行流只承诺下界，自选割只承诺上界",
         "按步和割得出达到、未决、不可达"
+      ]
+    },
+    {
+      "id": "temporal-solve",
+      "name": "离散时段送达求解",
+      "entry": "POST /sluice/v1/temporal-solve（另有 temporal-examples/example/verify）",
+      "success": "错峰廊时段最优 4（静态合并 6 不可执行）；库存一闸仅改一个上限结论 3/5/6；稀疏万刻 36 且末班恰在 10000 到达",
+      "failure": "非法时段计划 422；证书守恒、容量或割不一致被拒绝",
+      "module_ids": [
+        "temporal",
+        "transport",
+        "desk"
+      ],
+      "verification": "python3 -m examples.temporal_check",
+      "steps": [
+        "装载错峰/库存/稀疏场景或导入时段计划",
+        "事件压缩时间展开整数最大流，输出按原边时刻的计划、库存区间与割证书",
+        "独立核验证书并用密集全网格 EK、稀疏 EK 与极小暴力枚举交叉核对"
       ]
     }
   ],

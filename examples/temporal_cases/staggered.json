@@ -1,0 +1,52 @@
+{
+  "format": "fluxsluice-temporal-plan/1",
+  "name": "错峰平行廊",
+  "source": "s",
+  "sink": "t",
+  "nodes": [
+    "s",
+    "m",
+    "t"
+  ],
+  "deadline": 3,
+  "supply": 20,
+  "storage": {},
+  "edges": [
+    {
+      "id": "feed",
+      "tail": "s",
+      "head": "m",
+      "transit": 2,
+      "schedule": [
+        {
+          "time": 0,
+          "capacity": 6
+        }
+      ]
+    },
+    {
+      "id": "early-exit",
+      "tail": "m",
+      "head": "t",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 1,
+          "capacity": 4
+        }
+      ]
+    },
+    {
+      "id": "late-exit",
+      "tail": "m",
+      "head": "t",
+      "transit": 1,
+      "schedule": [
+        {
+          "time": 2,
+          "capacity": 4
+        }
+      ]
+    }
+  ]
+}

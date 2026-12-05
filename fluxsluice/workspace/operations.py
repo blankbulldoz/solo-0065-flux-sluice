@@ -7,8 +7,9 @@ from ..evidence.decompose import decompose
 from ..evidence.target import evaluate
 from ..graph.compile import compile_graph
 from ..graph.edits import revised
-from ..graph.errors import MissingError
+from ..graph.errors import InputError, MissingError
 from ..graph.fields import fields
+from ..temporal import SCENARIOS, build_plan, compile_plan, solve_plan, verify_document
 from .compare import comparison
 from .samples import SAMPLES
 
@@ -92,3 +93,30 @@ class Operations:
         fields(data, "id step source_side requested", "目标请求")
         graph = self.vault.get(data["id"])
         return evaluate(graph, solve(graph), data["step"], data["source_side"], data["requested"])
+
+    # ---- 离散时段送达 ----
+
+    def temporal_examples(self, data):
+        return {"examples": [
+            {"key": key, "title": meta["title"], "story": meta["story"],
+             "variants": list(meta.get("variants", {}))}
+            for key, meta in SCENARIOS.items()
+        ]}
+
+    def temporal_example(self, data):
+        if not isinstance(data, dict) or not isinstance(data.get("key"), str):
+            raise InputError("时段样例请求须含字符串 key")
+        key = data["key"]
+        if key not in SCENARIOS:
+            raise MissingError("没有该时段样例")
+        variant = data.get("variant")
+        if variant is not None and not isinstance(variant, str):
+            raise InputError("variant 须为字符串")
+        return {"key": key, "variant": variant or SCENARIOS[key].get("default_variant"),
+                "plan": build_plan(key, variant)}
+
+    def temporal_solve(self, data):
+        return solve_plan(compile_plan(data))
+
+    def temporal_verify(self, data):
+        return verify_document(data)

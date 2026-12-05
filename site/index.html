@@ -6,6 +6,7 @@
   <title>矩渠 · 容量图求解</title>
   <link rel="stylesheet" href="/site.css">
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/temporal.js"></script>
 </head>
 <body>
   <header class="top"><div class="brand"><span class="mark" aria-hidden="true">⇥</span><strong>矩渠</strong></div><span>容量流工作台</span><a href="#input-panel">导入容量图</a></header>
@@ -32,6 +33,48 @@
       </section>
     </div>
     <div class="tools">
+      <details class="panel" id="temporal-panel" open>
+        <summary>离散时段送达求解（错峰班次 · 节点库存 · 截止时刻）</summary>
+        <div class="tool">
+          <div class="temporal-bar">
+            <label for="temporal-examples">内置场景</label>
+            <select id="temporal-examples" aria-label="时段场景"></select>
+            <label for="temporal-variant">库存变体</label>
+            <select id="temporal-variant" aria-label="场景变体"></select>
+            <button id="temporal-load" type="button">装载场景</button>
+            <button id="temporal-solve" class="primary" type="button">求解时段计划</button>
+            <button id="temporal-download" type="button" disabled>下载最优证书</button>
+          </div>
+          <p id="temporal-notice" class="inset" role="status" aria-live="polite">选择内置场景或粘贴时段计划 JSON：每个原边给固定通行耗时与逐发运时刻容量，节点可设库存上限，截止时刻到达也算。</p>
+          <textarea id="temporal-input" spellcheck="false" rows="9" placeholder='{"name":"错峰平行廊","source":"s","sink":"t","nodes":["s","m","t"],"deadline":3,"supply":20,"storage":{},"edges":[{"id":"late-exit","tail":"m","head":"t","transit":1,"schedule":[{"time":2,"capacity":4}]}]}'></textarea>
+          <div class="metrics temporal-metrics">
+            <div><span>截止前送达</span><strong id="temporal-value">—</strong><small id="temporal-profile">等待求解</small></div>
+            <div><span>最优割容量</span><strong id="temporal-cut">—</strong><small>时间展开残量最小割</small></div>
+            <div><span>非零班次 / 展开规模</span><strong id="temporal-shifts">—</strong><small id="temporal-expanded">—</small></div>
+            <div><span>独立核验</span><strong id="temporal-verify">—</strong><small id="temporal-verify-note">求解后自动核验</small></div>
+          </div>
+          <div class="table-scroll temporal-table"><table>
+            <thead><tr><th>原边</th><th>起点→终点</th><th>发运时刻</th><th>耗时</th><th>到达时刻</th><th>班次容量</th><th>实发</th><th>核对</th></tr></thead>
+            <tbody id="temporal-rows"><tr><td colspan="8">尚未求解。</td></tr></tbody>
+          </table></div>
+          <p id="temporal-row-note" class="inset"></p>
+          <div class="temporal-two">
+            <section class="temporal-sub">
+              <h3>各点库存（相邻不变区间已合并）</h3>
+              <div class="table-scroll"><table>
+                <thead><tr><th>节点</th><th>区间起</th><th>区间止</th><th>库存</th></tr></thead>
+                <tbody id="temporal-inventory"><tr><td colspan="4">—</td></tr></tbody>
+              </table></div>
+              <pre id="temporal-timeline" class="temporal-pre"></pre>
+            </section>
+            <section class="temporal-sub">
+              <h3>空窗跨越与末班到期</h3>
+              <pre id="temporal-witnesses" class="temporal-pre">—</pre>
+            </section>
+          </div>
+          <details class="temporal-proof"><summary>最优性割证据与时间展开源侧</summary><pre id="temporal-proof" class="temporal-pre">—</pre></details>
+        </div>
+      </details>
       <details class="panel" id="input-panel"><summary>导入容量图</summary><div class="tool"><label for="graph-input">容量图 JSON</label><textarea id="graph-input" spellcheck="false" rows="8"></textarea><button id="ingest" type="button">封存并求解</button></div></details>
       <details class="panel"><summary>容量对照</summary><div class="tool"><label for="edits">容量编辑 JSON</label><textarea id="edits" rows="3" spellcheck="false">[]</textarea><button id="compare" type="button">重算并对照</button><pre id="compare-result"></pre></div></details>
       <details class="panel"><summary>割与目标</summary><div class="tool"><label for="side">源侧节点（空格分隔）</label><input id="side"><label for="goal">目标输送量</label><input id="goal" type="number" min="0" max="180000000" value="1"><div class="controls"><button id="check-cut" type="button">试算割</button><button id="target" type="button">按当前步核对目标</button></div><pre id="target-result"></pre></div></details>

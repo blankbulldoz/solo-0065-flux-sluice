@@ -399,3 +399,90 @@ summary {
     font-size: .72rem;
   }
 }
+
+/* ---- 离散时段送达面板 ---- */
+#temporal-panel {
+  grid-column: 1 / -1;
+}
+
+.temporal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.temporal-bar label {
+  font-weight: 650;
+  font-size: .92rem;
+  color: var(--ink);
+}
+
+.temporal-bar button {
+  justify-self: auto;
+}
+
+#temporal-notice[data-error=true] {
+  color: #a02d24;
+  background: #fbecea;
+}
+
+.temporal-metrics {
+  margin: 2px 0 4px;
+}
+
+.temporal-table {
+  max-height: 340px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#temporal-rows tr.deadline-row {
+  background: #e3f4ec;
+}
+
+#temporal-rows tr.deadline-row td {
+  font-weight: 650;
+  color: #0b5c46;
+}
+
+#temporal-rows tr.muted-row {
+  color: var(--muted);
+}
+
+.temporal-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.temporal-sub h3 {
+  margin: 8px 0 6px;
+  font-size: .95rem;
+}
+
+.temporal-pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: #f4f9f8;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #1c554e;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.temporal-proof summary {
+  padding: 10px 2px;
+  font-size: .92rem;
+}
+
+@media (max-width: 860px) {
+  .temporal-two {
+    grid-template-columns: 1fr;
+  }
+}
