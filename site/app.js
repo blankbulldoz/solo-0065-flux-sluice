@@ -33,7 +33,7 @@ async function openGraph(document) {
   current = nextFrame;
   selected = undefined;
   el('graph-input').value = JSON.stringify(active.graph, null, 2);
-  for (const id of ['compare-result', 'target-result', 'parts', 'verify-result']) el(id).textContent = '';
+  for (const id of ['compare-result', 'target-result', 'parts', 'verify-result', 'allocate-result']) el(id).textContent = '';
   summary(active.graph, result);
   draw();
   await catalog();
@@ -109,6 +109,31 @@ button('decompose', async () => {
   const parts = [...data.paths.map(row => `路径 ${row.units} · ${row.edges.join(' → ')}`),
     ...data.cycles.map(row => `环流 ${row.units} · ${row.edges.join(' → ')}`)];
   display('parts', parts.length ? parts.join('\n') : '当前步的流量为零。');
+});
+button('allocate', async () => {
+  const data = await api('allocate', {id: active.id, receivers: parsed('receivers')});
+  const lines = [];
+  if (data.status === 'infeasible') {
+    lines.push(`保底不可同时满足 · 联合可保 ${data.joint_max} / 保底合计 ${data.guarantees_total} · 缺口 ${data.deficit}`);
+    const cut = data.bottleneck;
+    lines.push(`共享割 {${cut.source_side.join('、')}} · 容量 ${cut.capacity} · 割外接收端 ${cut.receivers_beyond.join('、') || '无'}`);
+    if (data.unreachable.length) {
+      const solo = Object.fromEntries(data.receivers.map(row => [row.node, row.solo_max]));
+      lines.push(`单端根本不可达：${data.unreachable.map(node => `${node}（独行上限 ${solo[node]}）`).join('、')}`);
+    } else {
+      lines.push('各端独行均可达保底，保底被共享边卡住。');
+    }
+  } else {
+    lines.push(`总送达 ${data.total} · 保底合计 ${data.guarantees_total}`);
+    for (const row of data.receivers) {
+      const ratio = row.ratio ? ` · 比例 ${row.ratio[0]}/${row.ratio[1]}` : ' · 保底即上限';
+      lines.push(`${row.node} · 实收 ${row.delivered} · 保底 ${row.guarantee} · 上限 ${row.limit}${ratio}`);
+    }
+    lines.push(`比例梯（升序） ${data.ladder.map(row => `${row.node}=${row.ratio[0]}/${row.ratio[1]}`).join(' · ') || '无'}`);
+    const used = Object.entries(data.flow).filter(([, units]) => units).map(([edge, units]) => `${edge}=${units}`);
+    lines.push(`非零边流 ${used.join(' · ') || '无'}`);
+  }
+  display('allocate-result', lines.join('\n'));
 });
 button('export', async () => download(`fluxsluice-${active.id.slice(0, 8)}.json`, await api('certificate', {id: active.id})));
 button('verify', async () => {

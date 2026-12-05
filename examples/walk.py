@@ -8,7 +8,7 @@ from .requests import running
 
 def orient(client):
     assert '<h1>容量图求解</h1>' in client.request('/')
-    assert len(client.call('samples')) == 3
+    assert len(client.call('samples')) == 4
     assert client.sample('sand')['graph']['name'] == '砂纹分流'
     client.call('sample', {'sample': 'unknown'}, 404)
     return '样例可装载，未知样例已拒绝'
@@ -139,8 +139,63 @@ def target(client):
     return '以回放步与自选割分别见证达到、不可达、未决'
 
 
+def allocate(client):
+    key = client.sample('pool')['id']
+    receivers = [{'node': 'ra', 'guarantee': 2, 'limit': 3},
+                 {'node': 'rb', 'guarantee': 1, 'limit': 4},
+                 {'node': 'rc', 'guarantee': 0, 'limit': 5},
+                 {'node': 'rd', 'guarantee': 0, 'limit': 5}]
+    data = client.call('allocate', {'id': key, 'receivers': receivers})
+    assert data['status'] == 'ok' and data['total'] == 10 and data['guarantees_total'] == 3
+    got = {row['node']: row['delivered'] for row in data['receivers']}
+    assert got == {'ra': 3, 'rb': 2, 'rc': 2, 'rd': 3}
+    assert [row['node'] for row in data['ladder']] == ['rb', 'rc', 'rd', 'ra']
+    assert [row['ratio'] for row in data['ladder']] == [[1, 3], [2, 5], [3, 5], [1, 1]]
+    graph = client.call('document', {'id': key})['graph']
+    edges = {edge['id']: edge for edge in graph['edges']}
+    assert set(data['flow']) == set(edges)
+    balance = dict.fromkeys(graph['nodes'], 0)
+    for edge_id, units in data['flow'].items():
+        edge = edges[edge_id]
+        assert 0 <= units <= edge['capacity']
+        balance[edge['tail']] -= units
+        balance[edge['head']] += units
+    assert balance['s'] == -data['total'] and balance['u1'] == balance['u2'] == 0
+    for node, delivered in got.items():
+        assert balance[node] == delivered
+    solo = client.call('graph', {'name': '独巷', 'source': 's', 'sink': 't',
+                                 'nodes': ['s', 'm', 't'],
+                                 'edges': [{'id': 'lane', 'tail': 's', 'head': 'm', 'capacity': 2},
+                                           {'id': 'door', 'tail': 'm', 'head': 't', 'capacity': 5}]})
+    data = client.call('allocate', {'id': solo['id'],
+                                    'receivers': [{'node': 't', 'guarantee': 3, 'limit': 5}]})
+    assert data['status'] == 'infeasible' and data['unreachable'] == ['t']
+    assert data['joint_max'] == 2 and data['deficit'] == 1
+    assert data['receivers'][0]['solo_max'] == 2
+    shared = client.call('graph', {'name': '合流', 'source': 's', 'sink': 'b',
+                                   'nodes': ['s', 'u', 'a', 'b'],
+                                   'edges': [{'id': 'trunk', 'tail': 's', 'head': 'u', 'capacity': 5},
+                                             {'id': 'leg-a', 'tail': 'u', 'head': 'a', 'capacity': 4},
+                                             {'id': 'leg-b', 'tail': 'u', 'head': 'b', 'capacity': 4}]})
+    data = client.call('allocate', {'id': shared['id'],
+                                    'receivers': [{'node': 'a', 'guarantee': 3, 'limit': 4},
+                                                  {'node': 'b', 'guarantee': 3, 'limit': 4}]})
+    assert data['status'] == 'infeasible' and data['unreachable'] == []
+    assert data['joint_max'] == 5 and data['deficit'] == 1
+    assert data['bottleneck']['capacity'] == 5
+    assert data['bottleneck']['receivers_beyond'] == ['a', 'b']
+    client.call('allocate', {'id': key, 'receivers': [{'node': 's', 'guarantee': 0, 'limit': 1}]}, 422)
+    client.call('allocate', {'id': key, 'receivers': [{'node': 'ra', 'guarantee': 3, 'limit': 2}]}, 422)
+    client.call('allocate', {'id': key, 'receivers': [{'node': 'ra', 'guarantee': 0, 'limit': 1},
+                                                      {'node': 'ra', 'guarantee': 0, 'limit': 2}]}, 422)
+    client.call('allocate', {'id': key, 'receivers': []}, 422)
+    client.call('allocate', {'id': '0' * 64, 'receivers': receivers}, 404)
+    return '分潮池四端总送达 10；同吞吐并列按比例字典序选定 (3,2,2,3)；两类保底失败可核实'
+
+
 FLOWS = {workflow.__name__: workflow for workflow in (orient, ingest, restart, solve, replay, edge,
-                                           decomposition, cut, compare, certificate, verify, target)}
+                                           decomposition, cut, compare, certificate, verify, target,
+                                           allocate)}
 
 
 def main():

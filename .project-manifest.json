@@ -27,6 +27,15 @@
       ]
     },
     {
+      "id": "allocation",
+      "name": "多端分配",
+      "responsibility": "保底同时判定、最大总送达与比例字典序公平分配",
+      "paths": [
+        "fluxsluice/graph/demands.py",
+        "fluxsluice/engine/allocate.py"
+      ]
+    },
+    {
       "id": "trace",
       "name": "回放与探针",
       "responsibility": "按前缀投影每边流、路径方向和余量",
@@ -331,6 +340,27 @@
         "POST /sluice/v1/target",
         "可行流只承诺下界，自选割只承诺上界",
         "按步和割得出达到、未决、不可达"
+      ]
+    },
+    {
+      "id": "allocate",
+      "name": "多端保底分配",
+      "entry": "POST /sluice/v1/allocate",
+      "success": "分潮池四端总送达 10，并列同吞吐按比例字典序选定",
+      "failure": "保底不可行给出联合上限、瓶颈割与独行上限；非法接收端 422",
+      "module_ids": [
+        "transport",
+        "orchestration",
+        "model",
+        "vault",
+        "solver",
+        "allocation"
+      ],
+      "verification": "python3 -m examples.walk allocate",
+      "steps": [
+        "POST /sluice/v1/allocate",
+        "保底同时可行才谈最大总量，比例并列按标识顺序确定选定",
+        "分潮池四端总送达 10，并列同吞吐按比例字典序选定"
       ]
     }
   ],

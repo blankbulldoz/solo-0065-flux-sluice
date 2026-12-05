@@ -1,3 +1,4 @@
+from ..engine.allocate import allocate
 from ..engine.probe import probe
 from ..engine.replay import frame
 from ..engine.solve import solve
@@ -6,6 +7,7 @@ from ..evidence.cuts import cut
 from ..evidence.decompose import decompose
 from ..evidence.target import evaluate
 from ..graph.compile import compile_graph
+from ..graph.demands import compile_receivers
 from ..graph.edits import revised
 from ..graph.errors import MissingError
 from ..graph.fields import fields
@@ -92,3 +94,8 @@ class Operations:
         fields(data, "id step source_side requested", "目标请求")
         graph = self.vault.get(data["id"])
         return evaluate(graph, solve(graph), data["step"], data["source_side"], data["requested"])
+
+    def allocate(self, data):
+        fields(data, "id receivers", "分配请求")
+        graph = self.vault.get(data["id"])
+        return allocate(graph, compile_receivers(graph, data["receivers"]))
