@@ -57,4 +57,14 @@ python3 -m compileall -q fluxsluice examples
 python3 -m examples.walk all
 ```
 
-`python3 -m examples.walk replay` 可单独检查改道梯的反向增广。其余名称通过 `python3 -m examples.walk --help` 查看。检查使用临时目录和回环 HTTP 服务，保留用户图目录。正式自动化测试套件延后。
+`python3 -m examples.walk replay` 可单独检查改道梯的反向增广。其余名称通过 `python3 -m examples.walk --help` 查看。检查使用临时目录和回环 HTTP 服务，保留用户图目录。
+
+另有一套可在干净目录运行的独立自动验收（仅标准库），用全量枚举的小整数网络建立最优值、全部最小割与最优流参照，经公开接口核对割方向、逐边守恒、回放帧带符号动作重建，以及真/伪证书在独立裁判与 `/verify` 之间的结论一致性；覆盖双最小割、同值异流、平行边与相向原边并存、换错边身份证书等场景，失败按最优值/证书判定/帧转移分类并保留可复算输入：
+
+```sh
+python3 -m acceptance            # 或 python3 acceptance/run_acceptance.py；sh acceptance/run.sh
+python3 -m acceptance --list     # 查看 8 个用例与专项标签
+python3 -m unittest acceptance.test_acceptance -v
+```
+
+详见 [`acceptance/README.md`](acceptance/README.md)，报告与输入默认写入 `acceptance-results/`。
